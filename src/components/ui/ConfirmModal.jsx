@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { m, AnimatePresence } from 'framer-motion';
 import { AlertTriangle } from 'lucide-react';
 import { triggerHaptic } from '../../utils/notificationManager';
@@ -27,7 +28,9 @@ const ConfirmModal = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, loading, onClose]);
 
-  return (
+  if (typeof window === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <m.div
@@ -94,7 +97,8 @@ const ConfirmModal = ({
           </m.div>
         </m.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 };
 

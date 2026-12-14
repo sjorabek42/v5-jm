@@ -27,6 +27,9 @@ import Loader from '../components/ui/Loader';
 const GroupSidebar = lazy(() => import('../components/group/GroupSidebar'));
 const VideoNoteModal = lazy(() => import('../components/ui/VideoNoteModal'));
 
+// Tezkor kesh: chatlar orasida o'tganda qayta yuklashsiz darhol ochish uchun
+const groupMemoryCache = new Map();
+
 const ChatPage = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -65,6 +68,7 @@ const ChatPage = () => {
 
   const [iBlockedHim, setIBlockedHim] = useState(false);
   const [heBlockedMe, setHeBlockedMe] = useState(false);
+  const [birthdayDismissed, setBirthdayDismissed] = useState(false);
 
   const [viewportHeight, setViewportHeight] = useState('100dvh');
 
@@ -183,6 +187,23 @@ const ChatPage = () => {
     return chatType === 'joraai' || group?.is_joraai || buddy?.username === 'joraai';
   }, [chatType, group?.is_joraai, buddy?.username]);
 
+  const birthdayMembers = useMemo(() => {
+    if (chatType !== 'group' || !members?.length) return [];
+    const today = new Date();
+    const tMonth = today.getMonth() + 1;
+    const tDay = today.getDate();
+    return members.filter((m) => {
+      const dob = m.profiles?.dob || m.profiles?.date_of_birth;
+      if (!dob) return false;
+      const parts = String(dob).split('T')[0].split('-');
+      if (parts.length === 3) {
+        return Number(parts[1]) === tMonth && Number(parts[2]) === tDay;
+      }
+      const d = new Date(dob);
+      return !isNaN(d.getTime()) && d.getMonth() + 1 === tMonth && d.getDate() === tDay;
+    });
+  }, [chatType, members]);
+
   const fetchGroupData = useCallback(async () => {
     if (!currentUser?.id) return;
 
@@ -227,11 +248,18 @@ const ChatPage = () => {
     }
 
     if (!currentGroupId) return;
-    setIsLoading(true);
+    const cached = groupMemoryCache.get(currentGroupId);
+    if (cached) {
+      setGroup(cached.group);
+      setMembers(cached.members);
+      setIsLoading(false);
+    } else {
+      setIsLoading(true);
+    }
     try {
       const [groupRes, membersRes] = await Promise.all([
         supabase.from('groups').select('*').eq('id', currentGroupId).maybeSingle(),
-        supabase.from('group_members').select('*, profiles:user_id(id, first_name, last_name, avatar_url, email, bio, username, is_online, last_seen)').eq('group_id', currentGroupId),
+        supabase.from('group_members').select('*, profiles:user_id(id, first_name, last_name, avatar_url, email, bio, username, is_online, last_seen, dob)').eq('group_id', currentGroupId),
       ]);
 
       if (groupRes.error || !groupRes.data || membersRes.error) {
@@ -263,6 +291,7 @@ const ChatPage = () => {
 
       setGroup(groupData);
       setMembers(membersData);
+      groupMemoryCache.set(currentGroupId, { group: groupData, members: membersData });
 
       const targetBuddyId = membersData.find((m) => m.user_id !== currentUser?.id)?.user_id || groupData?.private_buddy?.id;
 
@@ -476,6 +505,27 @@ const ChatPage = () => {
     await togglePinMessage(messageId, shouldPin);
   }, [togglePinMessage]);
 
+  const handlePinnedClick = useCallback(
+    async (msgOrId) => {
+      const targetId = typeof msgOrId === 'string' ? msgOrId : msgOrId?.id;
+      if (!targetId) return;
+      if (document.getElementById(`msg-${targetId}`)) {
+        scrollToMessageById(targetId);
+        return;
+      }
+      // Xabar hali yuklanmagan bo'lsa, eski xabarlarni yuklab topamiz
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await fetchMoreMessages?.();
+        await new Promise((r) => setTimeout(r, 250));
+        if (document.getElementById(`msg-${targetId}`)) {
+          scrollToMessageById(targetId);
+          return;
+        }
+      }
+    },
+    [fetchMoreMessages]
+  );
+
   const handleStopVideoNote = useCallback(async () => {
     try {
       const result = await recorder.stopRecording();
@@ -606,13 +656,45 @@ const ChatPage = () => {
           />
         </div>
 
-        {/* PINNED MESSAGES */}
-        <PinnedMessageBar
-          groupId={currentGroupId}
-          canUnpin={group?.allow_pinning !== false}
-          onScrollToMessage={scrollToMessageById}
-          onUnpin={(id) => handlePin(id, false)}
-        />
+        {/* PINNED MESSAGES & GROUP BIRTHDAY BANNER */}
+        <div className="w-full shrink-0 pt-[calc(env(safe-area-inset-top)+68px)] z-20 flex flex-col gap-1.5">
+          <PinnedMessageBar
+            groupId={currentGroupId}
+            canUnpin={group?.allow_pinning !== false}
+            onScrollToMessage={handlePinnedClick}
+            onUnpin={(id) => handlePin(id, false)}
+          />
+
+          {chatType === 'group' && birthdayMembers.length > 0 && !birthdayDismissed && (
+            <div className="mx-3 px-3.5 py-2 rounded-2xl glass-liquid border border-amber-400/35 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0 text-xs sm:text-sm font-medium text-neutral-900 dark:text-white overflow-x-auto no-scrollbar">
+                <span className="shrink-0">🎂</span>
+                {birthdayMembers.map((m, idx) => {
+                  const name = `${m.profiles?.first_name || ''} ${m.profiles?.last_name || ''}`.trim() || m.profiles?.username || 'User';
+                  return (
+                    <React.Fragment key={m.user_id || idx}>
+                      {idx > 0 && <span className="opacity-50">,</span>}
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/profile/${m.user_id}`)}
+                        className="font-semibold text-[var(--accent)] hover:underline shrink-0"
+                      >
+                        {name}
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setBirthdayDismissed(true)}
+                className="text-xs text-neutral-500 dark:text-white/60 hover:text-neutral-900 dark:hover:text-white shrink-0 px-1.5"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* MESSAGES LIST */}
         <div className="relative flex-1 min-h-0 w-full z-10 flex flex-col transition-colors duration-300 transform-gpu translate-z-0 will-change-scroll overscroll-y-contain">

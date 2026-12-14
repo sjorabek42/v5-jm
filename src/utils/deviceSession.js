@@ -50,16 +50,24 @@ const parseUserAgent = (ua) => {
 
 const fetchIpLocation = async () => {
   try {
+    const cachedRaw = localStorage.getItem('jora_ip_geo_cache');
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw);
+      if (cached && Date.now() - cached.ts < 24 * 60 * 60 * 1000) {
+        return cached.data || {};
+      }
+    }
     const res = await fetch('https://ipapi.co/json/');
     if (!res.ok) return {};
     const data = await res.json();
-    return {
+    const result = {
       ip_address: data.ip || null,
       location_city: data.city || null,
       location_country: data.country_name || null,
     };
+    localStorage.setItem('jora_ip_geo_cache', JSON.stringify({ ts: Date.now(), data: result }));
+    return result;
   } catch {
-    // Tashqi xizmat ishlamasa jim o'tamiz — muhim emas, asosiy funksiya emas
     return {};
   }
 };

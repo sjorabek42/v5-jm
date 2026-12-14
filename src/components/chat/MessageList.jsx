@@ -40,6 +40,7 @@ import PollBubble from './bubbles/PollBubble';
 import StickerBubble from './bubbles/StickerBubble';
 import GifBubble from './bubbles/GifBubble';
 import BirthdayVideoBubble from './bubbles/BirthdayVideoBubble';
+import GameInviteBubble from './bubbles/GameInviteBubble';
 import SystemMessage from './SystemMessage';
 
 // ==========================================
@@ -273,7 +274,11 @@ const BUBBLE_COMPONENTS = {
   sticker: StickerBubble,
   gif: GifBubble,
   birthday: BirthdayVideoBubble,
+  game_invite: GameInviteBubble,
 };
+
+// Scroll pozitsiyasini chat bo'yicha eslab qolish
+const scrollMemoryMap = new Map();
 
 const MessageList = ({
   onLoadMore,
@@ -456,6 +461,13 @@ const MessageList = ({
 
       setUnreadDividerId(firstUnread.id);
       requestAnimationFrame(() => {
+        const savedScroll = group?.id ? scrollMemoryMap.get(group.id) : null;
+        if (savedScroll && !savedScroll.atBottom && listRef.current) {
+          listRef.current.scrollTop = savedScroll.scrollTop;
+          isUserScrollingRef.current = true;
+          setShowScrollBtn(true);
+          return;
+        }
         const el = document.getElementById(`msg-${firstUnread.id}`);
         if (el && listRef.current) {
           const listRect = listRef.current.getBoundingClientRect();
@@ -489,6 +501,12 @@ const MessageList = ({
     if (!el) return;
 
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (group?.id) {
+      scrollMemoryMap.set(group.id, {
+        scrollTop: el.scrollTop,
+        atBottom: distanceFromBottom <= 120,
+      });
+    }
 
     if (distanceFromBottom <= 120) {
       isUserScrollingRef.current = false;

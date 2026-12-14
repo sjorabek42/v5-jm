@@ -16,6 +16,7 @@ import { useHistoryBackClose } from '../../hooks/useHistoryBackClose';
 import { useCallActions } from '../../contexts/CallContext';
 import { showToast } from '../../utils/notificationManager';
 import { formatMessageTime } from '../../utils/formatters';
+import { useTranslation } from '../../i18n';
 
 const calcAge = (dob) => {
   if (!dob) return null;
@@ -43,7 +44,8 @@ const parseSocials = (socials) => {
   } catch { return {}; }
 };
 
-const ContactProfileModal = ({ isOpen: externalIsOpen, contact, userId, onClose, onRefresh }) => {
+const ContactProfileModal = ({ isOpen: externalIsOpen, contact, userId, onClose, onRefresh, readOnly = false }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const currentUser = useSelector(selectUser);
 
@@ -76,7 +78,20 @@ const ContactProfileModal = ({ isOpen: externalIsOpen, contact, userId, onClose,
 
   // Paralellashtirilgan so'rovlar
   const load = useCallback(async () => {
-    if (!targetId || !currentUser?.id) return;
+    if (!targetId) return;
+    if (readOnly || !currentUser?.id) {
+      setLoading(true);
+      try {
+        const { data } = await supabase.rpc('get_visible_profile', { p_target_user_id: targetId });
+        const prof = Array.isArray(data) ? data[0] : data;
+        setProfile(prof || contact || null);
+      } catch {
+        setProfile(contact || null);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
     setLoading(true);
 
     try {
@@ -162,12 +177,11 @@ const ContactProfileModal = ({ isOpen: externalIsOpen, contact, userId, onClose,
     }
     setStarting(true);
     try {
+      const targetPath = privateChatId ? `/chat/${privateChatId}` : `/chat/new?userId=${targetId}`;
       onClose?.();
-      if (privateChatId) {
-        navigate(`/chat/${privateChatId}`);
-      } else {
-        navigate(`/chat/new?userId=${targetId}`);
-      }
+      setTimeout(() => {
+        navigate(targetPath);
+      }, 40);
     } catch (err) {
       showToast(err.message || 'Chat ochilmadi', 'error');
     } finally {
@@ -453,30 +467,40 @@ const ContactProfileModal = ({ isOpen: externalIsOpen, contact, userId, onClose,
                     </div>
                   )}
 
-                  <div className="grid grid-cols-4 gap-2">
-                    {[
-                      { label: 'Xabar', icon: MessageCircle, color: 'text-[var(--accent)]', action: handleMessage, disabled: starting },
-                      { label: isMuted ? 'Ovozsiz' : 'Ovozli', icon: isMuted ? BellOff : Bell, color: isMuted ? 'text-neutral-400' : 'text-[var(--accent)]', action: handleToggleMute },
-                      { label: 'Ovozli', icon: Phone, color: 'text-emerald-500', action: () => handleCall(false) },
-                      { label: 'Video', icon: Video, color: 'text-emerald-500', action: () => handleCall(true) },
-                    ].map((btn, idx) => (
-                      <m.button
-                        key={idx}
-                        whileTap={{ scale: 0.92 }}
-                        onClick={btn.action}
-                        disabled={btn.disabled || isRestrictedOrBlocked}
-                        className={`${liquidCardClass} flex flex-col items-center justify-center gap-1.5 py-3 border border-white/60 dark:border-white/10 hover:bg-white/60 dark:hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none`}
-                      >
-                        <btn.icon size={19} className={btn.color} />
-                        <span className="text-[10.5px] font-bold text-neutral-800 dark:text-white/90">{btn.label}</span>
-                      </m.button>
-                    ))}
-                  </div>
+                  {!readOnly ? (
+                    <div className="grid grid-cols-4 gap-2">
+                      {[
+                        { label: t('profile.send_message'), icon: MessageCircle, color: 'text-[var(--accent)]', action: handleMessage, disabled: starting },
+                        { label: isMuted ? t('call.mic_muted') : t('settings.notifications'), icon: isMuted ? BellOff : Bell, color: isMuted ? 'text-neutral-400' : 'text-[var(--accent)]', action: handleToggleMute },
+                        { label: t('profile.audio_call'), icon: Phone, color: 'text-emerald-500', action: () => handleCall(false) },
+                        { label: t('profile.video_call'), icon: Video, color: 'text-emerald-500', action: () => handleCall(true) },
+                      ].map((btn, idx) => (
+                        <m.button
+                          key={idx}
+                          whileTap={{ scale: 0.92 }}
+                          onClick={btn.action}
+                          disabled={btn.disabled || isRestrictedOrBlocked}
+                          className={`${liquidCardClass} flex flex-col items-center justify-center gap-1.5 py-3 border border-white/60 dark:border-white/10 hover:bg-white/60 dark:hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none`}
+                        >
+                          <btn.icon size={19} className={btn.color} />
+                          <span className="text-[10.5px] font-bold text-neutral-800 dark:text-white/90">{btn.label}</span>
+                        </m.button>
+                      ))}
+                    </div>
+                  ) : (
+                    <m.button
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => navigate('/login')}
+                      className="w-full py-3 rounded-2xl bg-[var(--accent)] text-white text-sm font-semibold shadow-lg shadow-[var(--accent)]/25"
+                    >
+                      {t('public.login_btn')}
+                    </m.button>
+                  )}
 
                   {profile?.bio && !isRestrictedOrBlocked && (
                     <div className={liquidCardClass}>
                       <h4 className="text-[10.5px] font-extrabold text-[var(--accent)] uppercase tracking-wider mb-1 flex items-center gap-1">
-                        <FileText size={11} /> Bio
+                        <FileText size={11} /> {t('profile.bio')}
                       </h4>
                       <p className="text-[13.5px] font-medium text-neutral-800 dark:text-white/90 leading-relaxed whitespace-pre-wrap break-words">
                         {isBioExpanded || profile.bio.length <= 110
@@ -506,7 +530,7 @@ const ContactProfileModal = ({ isOpen: externalIsOpen, contact, userId, onClose,
                               <Mail size={16} className="text-[var(--accent)]" />
                             </div>
                             <div>
-                              <p className="text-[10px] font-extrabold text-neutral-400 dark:text-white/40 uppercase">Email</p>
+                              <p className="text-[10px] font-extrabold text-neutral-400 dark:text-white/40 uppercase">{t('auth.email')}</p>
                               <p className="text-[13px] font-bold text-neutral-800 dark:text-white/90">{profile.email}</p>
                             </div>
                           </div>
@@ -547,7 +571,7 @@ const ContactProfileModal = ({ isOpen: externalIsOpen, contact, userId, onClose,
                               <MapPin size={16} className="text-emerald-500" />
                             </div>
                             <div>
-                              <p className="text-[10px] font-extrabold text-neutral-400 dark:text-white/40 uppercase">Joylashuv</p>
+                              <p className="text-[10px] font-extrabold text-neutral-400 dark:text-white/40 uppercase">{t('attach.location')}</p>
                               <p className="text-[13px] font-bold text-neutral-800 dark:text-white/90">Xaritada ko'rish</p>
                             </div>
                           </div>

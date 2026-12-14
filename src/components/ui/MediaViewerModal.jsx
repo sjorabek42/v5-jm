@@ -167,12 +167,12 @@ const MediaViewerModal = ({
             <m.button
               whileTap={{ scale: 0.9 }}
               onClick={onClose}
-              className="w-10 h-10 rounded-full glass-liquid-pill flex items-center justify-center text-white"
+              className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-xl border border-white/25 flex items-center justify-center text-white shadow-lg"
             >
               <X size={20} />
             </m.button>
 
-            <span className="text-xs sm:text-sm font-medium text-white/80 truncate max-w-[55vw]">
+            <span className="text-xs sm:text-sm font-semibold text-white drop-shadow truncate max-w-[55vw]">
               {fileName}
             </span>
 
@@ -182,7 +182,7 @@ const MediaViewerModal = ({
                   whileTap={{ scale: 0.9 }}
                   disabled={isDownloading}
                   onClick={handleDownload}
-                  className="w-10 h-10 rounded-full glass-liquid-pill flex items-center justify-center text-white disabled:opacity-50"
+                  className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-xl border border-white/25 flex items-center justify-center text-white shadow-lg disabled:opacity-50"
                 >
                   {isDownloading ? (
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -191,7 +191,7 @@ const MediaViewerModal = ({
                   )}
                 </m.button>
               ) : (
-                <div className="w-10 h-10 rounded-full glass-liquid-pill flex items-center justify-center text-white/40">
+                <div className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white/50">
                   <Lock size={16} />
                 </div>
               )}
@@ -293,17 +293,17 @@ const MediaViewerModal = ({
                     <Loader />
                   </div>
                 ) : textPreview !== null ? (
-                  <pre className="flex-1 p-4 sm:p-6 overflow-auto text-xs sm:text-sm text-neutral-100 font-mono whitespace-pre-wrap break-words custom-scrollbar">
+                  <pre className="flex-1 p-4 sm:p-6 overflow-auto text-xs sm:text-sm text-neutral-900 dark:text-neutral-100 font-mono whitespace-pre-wrap break-words custom-scrollbar">
                     {textPreview}
                   </pre>
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-4">
-                    <div className="w-20 h-20 rounded-3xl bg-[var(--accent)]/20 text-[var(--accent)] flex items-center justify-center">
+                    <div className="w-20 h-20 rounded-3xl bg-[var(--accent)]/15 text-[var(--accent)] flex items-center justify-center">
                       <FileText size={36} />
                     </div>
                     <div>
-                      <p className="text-base font-semibold text-white break-all">{fileName}</p>
-                      <p className="text-xs text-white/50 mt-1">{mimeType || 'Document'}</p>
+                      <p className="text-base font-semibold text-neutral-900 dark:text-white break-words">{fileName}</p>
+                      <p className="text-xs text-neutral-500 dark:text-white/55 mt-1">{mimeType || 'Document'}</p>
                     </div>
                     <div className="flex items-center gap-3">
                       {canDownload && (
@@ -320,7 +320,7 @@ const MediaViewerModal = ({
                         href={safeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-4 py-2.5 rounded-full glass-liquid-pill text-white text-sm font-medium flex items-center gap-1.5"
+                        className="px-4 py-2.5 rounded-full bg-black/10 dark:bg-white/15 text-neutral-900 dark:text-white text-sm font-medium flex items-center gap-1.5"
                       >
                         <ExternalLink size={15} />
                       </a>

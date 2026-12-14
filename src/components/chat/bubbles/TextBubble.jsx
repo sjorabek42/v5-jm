@@ -275,7 +275,7 @@ const TextBubble = (props) => {
       <BaseBubble {...props}>
         <div className="px-3.5 py-2.5 min-w-0">
           {message?.content && (
-            <p className={`text-[15px] leading-[1.4] whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-neutral-900 ${isOwn?'text-white':'dark:text-white'} font-normal transition-colors duration-300`}>
+            <p className={`text-[15px] leading-[1.4] whitespace-pre-wrap [word-break:normal] [overflow-wrap:break-word] text-neutral-900 ${isOwn?'text-white':'dark:text-white'} font-normal transition-colors duration-300`}>
               <FormattedRichText
                 text={displayText}
                 onMentionClick={onMentionClick}

@@ -92,7 +92,11 @@ const ChatHeader = ({
   const searchQuery = useSelector(selectSearchQuery);
   const { hasActiveCall: hasActiveCallElsewhere } = useCallActions();
 
-  const isPrivate = group?.type === 'private';
+  const isPrivate =
+    group?.type === 'private' ||
+    group?.type === 'direct' ||
+    group?.type === 'joraai' ||
+    group?.is_joraai === true;
   const buddy = group?.private_buddy;
 
   const [isStartingCall, setIsStartingCall] = useState(false);
@@ -509,7 +513,7 @@ const handleAvatarClick = useCallback(() => {
                         {isPrivate ? (
                           <span className="text-[11px] sm:text-[12px] font-medium text-slate-600 dark:text-slate-300 truncate">
                             {statusText === 'onlayn' ? (
-                              <span className="text-emerald-500 dark:text-emerald-400 font-semibold drop-shadow-[0_0_8px_rgba(16,185,129,0.4)]">onlayn</span>
+                              <span className="text-emerald-500 dark:text-emerald-400 font-semibold drop-shadow-[0_0_8px_rgba(16,185,129,0.4)]">{t('common.online').toLowerCase()}</span>
                             ) : (
                               statusText
                             )}
@@ -521,10 +525,10 @@ const handleAvatarClick = useCallback(() => {
                             )}
                             <span className="text-[11px] sm:text-[12px] font-medium text-slate-600 dark:text-slate-300 truncate">
                               {onlineCount > 0 && (
-                                <span className="text-emerald-500 dark:text-emerald-400 font-semibold">{onlineCount} onlayn</span>
+                                <span className="text-emerald-500 dark:text-emerald-400 font-semibold">{onlineCount} {t('common.online').toLowerCase()}</span>
                               )}
                               {onlineCount > 0 && totalMembers > 0 && <span className="mx-1 opacity-50">·</span>}
-                              {totalMembers > 0 ? `${totalMembers} a'zo` : ''}
+                              {totalMembers > 0 ? `${totalMembers} ${t('group.members').toLowerCase()}` : ''}
                             </span>
                           </>
                         )}
@@ -609,34 +613,30 @@ const handleAvatarClick = useCallback(() => {
                               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[16px] text-[14px] font-semibold text-neutral-800 dark:text-white hover:bg-white/60 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200"
                             >
                               <Info size={18} className="text-[var(--accent)]" strokeWidth={2.3} />
-                              Ma'lumotlar
+                              {t('profile.title')}
                             </button>
 
-                            {!isJoraAI && (
-                              <>
-                                <button
-                                  onClick={handleClearChat}
-                                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[16px] text-[14px] font-semibold text-neutral-800 dark:text-white hover:bg-white/60 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200"
-                                >
-                                  <Eraser size={18} className="text-amber-500" strokeWidth={2.3} />
-                                  Chatni tozalash
-                                </button>
-                                <button
-                                  onClick={handleToggleBlockBuddy}
-                                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[16px] text-[14px] font-semibold text-red-500 hover:bg-red-500/10 active:scale-[0.98] transition-all duration-200"
-                                >
-                                  <Ban size={18} strokeWidth={2.3} />
-                                  {iBlockedHim ? 'Blokdan chiqarish' : 'Bloklash'}
-                                </button>
-                                <button
-                                  onClick={handleDeleteChat}
-                                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[16px] text-[14px] font-semibold text-red-500 hover:bg-red-500/10 active:scale-[0.98] transition-all duration-200"
-                                >
-                                  <Trash2 size={18} strokeWidth={2.3} />
-                                  Chatni o'chirish
-                                </button>
-                              </>
-                            )}
+                            <button
+                              onClick={handleClearChat}
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[16px] text-[14px] font-semibold text-neutral-800 dark:text-white hover:bg-white/60 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200"
+                            >
+                              <Eraser size={18} className="text-amber-500" strokeWidth={2.3} />
+                              {t('chat.clear_title')}
+                            </button>
+                            <button
+                              onClick={handleToggleBlockBuddy}
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[16px] text-[14px] font-semibold text-red-500 hover:bg-red-500/10 active:scale-[0.98] transition-all duration-200"
+                            >
+                              <Ban size={18} strokeWidth={2.3} />
+                              {iBlockedHim ? t('profile.unblock') : t('profile.block')}
+                            </button>
+                            <button
+                              onClick={handleDeleteChat}
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[16px] text-[14px] font-semibold text-red-500 hover:bg-red-500/10 active:scale-[0.98] transition-all duration-200"
+                            >
+                              <Trash2 size={18} strokeWidth={2.3} />
+                              {t('chat.delete_title')}
+                            </button>
                           </>
                         ) : (
                           <>
@@ -648,13 +648,15 @@ const handleAvatarClick = useCallback(() => {
                               {group?.type === 'channel' ? "Kanal ma'lumotlari" : "Guruh ma'lumotlari"}
                             </button>
 
-                            <button
-                              onClick={() => { setIsMenuOpen(false); setIsGamesOpen(true); }}
-                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[16px] text-[14px] font-semibold text-neutral-800 dark:text-white hover:bg-white/60 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200"
-                            >
-                              <Gamepad2 size={18} className="text-violet-500" strokeWidth={2.3} />
-                              O'yinlar
-                            </button>
+                            {isMember && (
+                              <button
+                                onClick={() => { setIsMenuOpen(false); setIsGamesOpen(true); }}
+                                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[16px] text-[14px] font-semibold text-neutral-800 dark:text-white hover:bg-white/60 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200"
+                              >
+                                <Gamepad2 size={18} className="text-violet-500" strokeWidth={2.3} />
+                                O'yinlar
+                              </button>
+                            )}
 
                             {isMember ? (
                               <button
@@ -662,7 +664,7 @@ const handleAvatarClick = useCallback(() => {
                                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[16px] text-[14px] font-semibold text-red-500 hover:bg-red-500/10 active:scale-[0.98] transition-all duration-200"
                               >
                                 <LogOut size={18} strokeWidth={2.3} />
-                                {group?.type === 'channel' ? 'Kanalni tark etish' : 'Guruhdan chiqish'}
+                                {t('group.leave')}
                               </button>
                             ) : (
                               <button
@@ -670,7 +672,7 @@ const handleAvatarClick = useCallback(() => {
                                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[16px] text-[14px] font-semibold text-emerald-500 hover:bg-emerald-500/10 active:scale-[0.98] transition-all duration-200"
                               >
                                 <UserPlus size={18} strokeWidth={2.3} />
-                                {group?.type === 'channel' ? "Kanalga qo'shilish" : "Guruhga qo'shilish"}
+                                {t('group.join')}
                               </button>
                             )}
                           </>
@@ -770,6 +772,7 @@ const handleAvatarClick = useCallback(() => {
         isOpen={isGamesOpen}
         onClose={() => setIsGamesOpen(false)}
         groupId={group?.id}
+        isChannel={group?.type === 'channel'}
       />
 
       <ContactProfileModal

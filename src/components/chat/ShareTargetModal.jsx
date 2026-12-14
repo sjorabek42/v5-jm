@@ -51,10 +51,17 @@ const inferMimeType = (file) => {
 const ShareTargetModal = ({ isOpen, onClose, payload, currentUser, onSuccess }) => {
   const { t } = useTranslation();
   const [chats, setChats] = useState([]);
-  const [selectedChatId, setSelectedChatId] = useState(null);
+  const [selectedChatIds, setSelectedChatIds] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loadingChats, setLoadingChats] = useState(true);
   const [isSending, setIsSending] = useState(false);
+
+  const toggleChatSelection = (id) => {
+    triggerHaptic('light');
+    setSelectedChatIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
 
   useEffect(() => {
     if (!isOpen || !currentUser?.id) return;
@@ -111,7 +118,7 @@ const ShareTargetModal = ({ isOpen, onClose, payload, currentUser, onSuccess }) 
   }, [isOpen, currentUser?.id]);
 
   const handleSendFile = async () => {
-    if (!selectedChatId || isSending || !currentUser?.id) return;
+    if (selectedChatIds.length === 0 || isSending || !currentUser?.id) return;
     setIsSending(true);
     triggerHaptic('medium');
 
@@ -135,7 +142,7 @@ const ShareTargetModal = ({ isOpen, onClose, payload, currentUser, onSuccess }) 
         const safeOriginalName = sanitizeFileName(file.name);
         const fileExt = safeOriginalName.includes('.') ? safeOriginalName.split('.').pop() : 'bin';
         const uniqueName = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
-        const filePath = `shared/${selectedChatId}/${uniqueName}`;
+        const filePath = `shared/${selectedChatIds[0]}/${uniqueName}`;
         const mimeType = inferMimeType(file);
 
         let targetBucket = 'media';
@@ -172,8 +179,8 @@ const ShareTargetModal = ({ isOpen, onClose, payload, currentUser, onSuccess }) 
         (payload?.file ? payload.file.name : t('chat.share_title'));
       const contentText = sanitizeText(rawText);
 
-      const { error: insertError } = await supabase.from('messages').insert({
-        group_id: selectedChatId,
+      const rows = selectedChatIds.map((chatId) => ({
+        group_id: chatId,
         user_id: currentUser.id,
         sender_id: currentUser.id,
         content: contentText,
@@ -184,12 +191,15 @@ const ShareTargetModal = ({ isOpen, onClose, payload, currentUser, onSuccess }) 
         file_size: fileMetadata.file_size,
         mime_type: fileMetadata.mime_type,
         duration: fileMetadata.duration,
-      });
+      }));
 
+      const { error: insertError } = await supabase.from('messages').insert(rows);
       if (insertError) throw insertError;
 
       showToast(t('common.success'), 'success');
-      onSuccess(selectedChatId);
+      const firstId = selectedChatIds[0];
+      setSelectedChatIds([]);
+      onSuccess(firstId);
     } catch (err) {
       console.error('Faylni ulashishda xatolik:', err);
       showToast(err.message || t('common.error'), 'error');
@@ -293,15 +303,12 @@ const ShareTargetModal = ({ isOpen, onClose, payload, currentUser, onSuccess }) 
               ) : (
                 filteredChats.map((chat) => {
                   const { name: displayName, avatar: displayAvatar } = getDisplayInfo(chat);
-                  const isSelected = selectedChatId === chat.id;
+                  const isSelected = selectedChatIds.includes(chat.id);
                   return (
                     <m.div
                       key={chat.id}
                       whileTap={{ scale: 0.98 }}
-                      onClick={() => {
-                        triggerHaptic('light');
-                        setSelectedChatId(chat.id);
-                      }}
+                      onClick={() => toggleChatSelection(chat.id)}
                       className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all ${
                         isSelected
                           ? 'bg-[var(--accent)]/15 border border-[var(--accent)]/45 shadow-sm'
@@ -346,10 +353,10 @@ const ShareTargetModal = ({ isOpen, onClose, payload, currentUser, onSuccess }) 
             <div className="pt-3 mt-2 border-t border-black/5 dark:border-white/10">
               <m.button
                 whileTap={{ scale: 0.97 }}
-                disabled={!selectedChatId || isSending}
+                disabled={selectedChatIds.length === 0 || isSending}
                 onClick={handleSendFile}
                 className={`w-full py-3.5 rounded-2xl font-bold text-white transition-all flex items-center justify-center gap-2 ${
-                  selectedChatId && !isSending
+                  selectedChatIds.length > 0 && !isSending
                     ? 'bg-[var(--accent)] shadow-lg shadow-[var(--accent)]/25'
                     : 'bg-neutral-300 dark:bg-white/10 text-neutral-500 dark:text-white/30 cursor-not-allowed'
                 }`}
@@ -360,7 +367,7 @@ const ShareTargetModal = ({ isOpen, onClose, payload, currentUser, onSuccess }) 
                     <span>{t('common.sending')}</span>
                   </>
                 ) : (
-                  t('common.send')
+                  `${t('common.send')}${selectedChatIds.length > 0 ? ` (${selectedChatIds.length} ${t('share.selected')})` : ''}`
                 )}
               </m.button>
             </div>

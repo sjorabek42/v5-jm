@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
+import { upsertGroup } from '../../redux/groupSlice';
 import { m, AnimatePresence } from 'framer-motion';
 import {
   MessageSquare, Paperclip, Volume2, Video,
@@ -46,6 +47,7 @@ const SettingRow = ({ icon: Icon, iconColor, iconBg, label, description, value, 
 );
 
 const GroupSettings = ({ members, group, onDeleteSuccess }) => {
+  const dispatch = useDispatch();
   const currentUser = useSelector(selectUser);
   const { canManageSettings } = usePermissions();
 
@@ -70,6 +72,7 @@ const GroupSettings = ({ members, group, onDeleteSuccess }) => {
     allow_location: group?.allow_location ?? true,
     allow_stickers: group?.allow_stickers ?? true,
     allow_download_media: group?.allow_download_media ?? true,
+    allow_forwarding: group?.allow_forwarding ?? true,
   });
 
   const [savingKey, setSavingKey] = useState(null);
@@ -95,6 +98,7 @@ const GroupSettings = ({ members, group, onDeleteSuccess }) => {
         allow_location: group.allow_location ?? true,
         allow_stickers: group.allow_stickers ?? true,
         allow_download_media: group.allow_download_media ?? true,
+        allow_forwarding: group.allow_forwarding ?? true,
       });
     }
   }, [group]);
@@ -113,13 +117,14 @@ const GroupSettings = ({ members, group, onDeleteSuccess }) => {
         .eq('id', group.id);
 
       if (dbError) throw dbError;
+      dispatch(upsertGroup({ id: group.id, [key]: newValue }));
     } catch (err) {
       setSettings((prev) => ({ ...prev, [key]: !newValue }));
       setError("Saqlashda xatolik yuz berdi. Qayta urinib ko'ring.");
     } finally {
       setSavingKey(null);
     }
-  }, [canEdit, group?.id]);
+  }, [canEdit, group?.id, dispatch]);
 
   // Guruhni va undagi barcha a'zolarni to'liq o'chirish
   const handleDeleteGroup = async () => {
@@ -187,6 +192,7 @@ const GroupSettings = ({ members, group, onDeleteSuccess }) => {
       items: [
         { key: 'allow_pinning', Icon: ShieldCheck, iconColor: 'text-red-600 dark:text-red-500', iconBg: 'bg-red-100 dark:bg-red-500/10', label: 'Xabarlarni qadash', description: "Adminlar xabar pin qilishi" },
         { key: 'allow_download_media', Icon: Paperclip, iconColor: 'text-slate-600 dark:text-slate-400', iconBg: 'bg-slate-100 dark:bg-slate-500/10', label: 'Media yuklab olish', description: "A'zolar rasm/video saqlashi" },
+        { key: 'allow_forwarding', Icon: ShieldCheck, iconColor: 'text-cyan-600 dark:text-cyan-400', iconBg: 'bg-cyan-100 dark:bg-cyan-500/10', label: 'Xabarlarni uzatish', description: "Xabarlarni boshqa chatga uzatish" },
       ],
     },
   ];
@@ -210,9 +216,9 @@ const GroupSettings = ({ members, group, onDeleteSuccess }) => {
       
       {/* Ma'lumot Bannersi */}
       <div className="px-4 pt-4 pb-2">
-        <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-blue-50 dark:bg-[var(--accent)]/10 border border-blue-200 dark:border-[var(--accent)]/20 transition-colors">
-          <Info size={18} className="text-blue-600 dark:text-[var(--accent)] shrink-0 mt-0.5" />
-          <p className="text-[13px] text-blue-900 dark:text-blue-100/80 leading-relaxed font-medium transition-colors">
+        <div className="flex items-start gap-3 p-3.5 rounded-2xl glass-liquid-card border border-[var(--accent)]/25">
+          <Info size={18} className="text-[var(--accent)] shrink-0 mt-0.5" />
+          <p className="text-[13px] text-neutral-700 dark:text-white/80 leading-relaxed font-medium">
             Global ruxsatlar guruhdagi barcha oddiy a'zolarga ta'sir qiladi. Adminlar bu cheklovlardan mustasno.
           </p>
         </div>
@@ -242,7 +248,7 @@ const GroupSettings = ({ members, group, onDeleteSuccess }) => {
             <span className="text-[12px] font-bold text-neutral-500 dark:text-slate-500 uppercase tracking-widest ml-4 mb-2 transition-colors">
               {section}
             </span>
-            <div className="bg-neutral-50 dark:bg-[#1c1c1e] rounded-[20px] overflow-hidden border border-neutral-200 dark:border-white/5 divide-y divide-neutral-200 dark:divide-white/5 shadow-sm transition-colors">
+            <div className="space-y-2">
               {items.map(({ key, Icon, iconColor, iconBg, label, description }) => (
                 <SettingRow
                   key={key}

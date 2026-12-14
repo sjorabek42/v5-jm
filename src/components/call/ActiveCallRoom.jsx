@@ -18,10 +18,12 @@ import {
   useCallStateHooks,
   CallingState,
   ParticipantView,
+  hasScreenShare,
 } from '@stream-io/video-react-sdk';
 import { triggerHaptic, showToast } from '../../utils/notificationManager';
 import { useTranslation } from '../../i18n';
 import ParticipantGrid from './ParticipantGrid';
+import { logCallHistoryMessage } from './GlobalCallLayer';
 
 const CallTimer = memo(({ callStartedAt }) => {
   const [elapsed, setElapsed] = useState(0);
@@ -66,6 +68,9 @@ const ActiveCallRoom = ({ onMinimize }) => {
   const localParticipant = useLocalParticipant();
   const remoteParticipants = useRemoteParticipants();
   const primaryRemoteParticipant = remoteParticipants[0];
+  const screenSharingParticipant =
+    remoteParticipants.find((p) => hasScreenShare(p)) ||
+    (localParticipant && hasScreenShare(localParticipant) ? localParticipant : null);
   const isGroupCall = remoteParticipants.length > 1;
 
   const [isSpeakerOn, setIsSpeakerOn] = useState(true);
@@ -115,13 +120,29 @@ const ActiveCallRoom = ({ onMinimize }) => {
     if (leavingRef.current) return;
     leavingRef.current = true;
     triggerHaptic('heavy');
+
+    // Qo'ng'iroq natijasini chatga yozish
+    if (localParticipant?.userId && primaryRemoteParticipant?.userId) {
+      const isVid = call?.state?.custom?.isVideo !== false;
+      const startMs = callStartedAt
+        ? (callStartedAt instanceof Date ? callStartedAt.getTime() : new Date(callStartedAt).getTime())
+        : 0;
+      const sec = startMs ? Math.max(0, Math.floor((Date.now() - startMs) / 1000)) : 0;
+      const mm = Math.floor(sec / 60).toString().padStart(2, '0');
+      const ss = Math.floor(sec % 60).toString().padStart(2, '0');
+      const label = everHadOtherParticipantRef.current
+        ? `${isVid ? '📹' : '📞'} ${isVid ? t('call.video_label') : t('call.audio_label')} · ${mm}:${ss}`
+        : `📞 ${t('call.missed')}`;
+      logCallHistoryMessage(localParticipant.userId, primaryRemoteParticipant.userId, label);
+    }
+
+    onMinimize?.();
     try {
       await call?.leave();
     } catch {
       /* ignore */
     }
-    onMinimize?.();
-  }, [call, onMinimize]);
+  }, [call, onMinimize, localParticipant?.userId, primaryRemoteParticipant?.userId, callStartedAt, t]);
 
   useEffect(() => {
     if (participantCount >= 2) {
@@ -232,9 +253,16 @@ const ActiveCallRoom = ({ onMinimize }) => {
       transition={{ type: 'spring', damping: 28, stiffness: 260 }}
       className="fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center overflow-hidden will-change-transform"
     >
-      {/* Main Video / Group Grid */}
+      {/* Main Video / Screen Share / Group Grid */}
       <div className="absolute inset-0 w-full h-full bg-black z-0 flex items-center justify-center">
-        {isGroupCall ? (
+        {screenSharingParticipant ? (
+          <ParticipantView
+            participant={screenSharingParticipant}
+            trackType="screenShareTrack"
+            ParticipantViewUI={null}
+            className="w-full h-full [&_video]:w-full [&_video]:h-full [&_video]:object-contain bg-black"
+          />
+        ) : isGroupCall ? (
           <ParticipantGrid />
         ) : primaryRemoteParticipant ? (
           <ParticipantView

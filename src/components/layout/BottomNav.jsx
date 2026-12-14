@@ -45,7 +45,7 @@ const BottomNav = memo(() => {
         initial={{ y: 40, opacity: 0, scale: 0.92 }}
         animate={{ y: 0, opacity: 1, scale: 1 }}
         transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-        className="pointer-events-auto relative w-full max-w-sm rounded-[32px] p-1.5 flex items-center justify-between glass-liquid will-change-transform"
+        className="pointer-events-auto relative w-full max-w-[360px] rounded-[34px] p-1.5 flex items-center justify-between glass-liquid-dock will-change-transform"
       >
         {TABS.map(({ id, path, label, Icon }) => {
           const isActive = activeTab === id;
@@ -56,19 +56,20 @@ const BottomNav = memo(() => {
             <m.button
               key={id}
               onClick={() => handleNavigate(path)}
-              whileTap={{ scale: 0.92 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 24 }}
-              className="relative flex-1 flex flex-col items-center justify-center py-2 rounded-[26px] cursor-pointer outline-none group"
+              whileTap={{ scale: 0.9 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 24 }}
+              className="relative flex-1 flex flex-col items-center justify-center py-2 rounded-[28px] cursor-pointer outline-none group"
               style={{ WebkitTapHighlightColor: 'transparent' }}
             >
               {isActive && (
                 <m.div
                   layoutId="active-liquid-pill"
-                  className="absolute inset-0 rounded-[26px] bg-white/75 dark:bg-white/14 border border-white/80 dark:border-white/20 shadow-sm"
+                  className="absolute -inset-y-0.5 inset-x-0.5 rounded-[28px] glass-liquid-lens"
                   transition={{
                     type: 'spring',
-                    stiffness: 420,
-                    damping: 30,
+                    stiffness: 400,
+                    damping: 28,
+                    mass: 0.85,
                   }}
                 />
               )}

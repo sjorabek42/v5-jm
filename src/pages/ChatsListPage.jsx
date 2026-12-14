@@ -34,18 +34,20 @@ import { showToast } from '../utils/notificationManager';
 import ChatListItem from '../components/chat/ChatListItem';
 import NewChatSheet from '../components/chat/NewChatSheet';
 import Loader from '../components/ui/Loader';
+import { useTranslation } from '../i18n';
 
 const CATEGORIES = [
-  { id: 'all', label: 'Barchasi' },
-  { id: 'private', label: 'Shaxsiy' },
-  { id: 'group', label: 'Guruhlar' },
-  { id: 'channel', label: 'Kanallar' },
-  { id: 'unread', label: "O'qilmagan" },
+  { id: 'all', labelKey: 'chats.all' },
+  { id: 'private', labelKey: 'chats.private' },
+  { id: 'group', labelKey: 'chats.groups' },
+  { id: 'channel', labelKey: 'chats.channels' },
+  { id: 'unread', labelKey: 'chats.unread' },
 ];
 
 const BATCH_SIZE = 15;
 
 const ChatsListPage = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
@@ -429,37 +431,6 @@ const ChatsListPage = () => {
       };
     });
 
-    if (!hasJoraAiConvo && joraAiProfile) {
-      const syntheticJoraAiId = `joraai_${joraAiProfile.id}`;
-      const isPinned = pinned.has(syntheticJoraAiId);
-      const isMuted = muted.has(syntheticJoraAiId);
-
-      list.push({
-        id: syntheticJoraAiId,
-        isSyntheticJoraAi: true,
-        isJoraAi: true,
-        type: 'private',
-        name: `${joraAiProfile.first_name || 'Jora'} ${joraAiProfile.last_name || 'AI'}`.trim(),
-        displayName: `${joraAiProfile.first_name || 'Jora'} ${joraAiProfile.last_name || 'AI'}`.trim(),
-        unread_count: 0,
-        isPinned,
-        isMuted,
-        last_message: {
-          content: 'AI Yordamchi har doim xizmatingizda',
-          created_at: new Date().toISOString(),
-        },
-        private_buddy: {
-          id: joraAiProfile.id,
-          user_id: joraAiProfile.id,
-          username: 'joraai',
-          first_name: joraAiProfile.first_name || 'Jora',
-          last_name: joraAiProfile.last_name || 'AI',
-          avatar_url: joraAiProfile.avatar_url,
-          is_online: true,
-        },
-      });
-    }
-
     const q = search.trim().toLowerCase();
     const filteredList = list.filter((c) => {
       // Bo'sh shaxsiy chatlarni (hali xabar yozilmagan) ro'yxatda ko'rsatmaymiz
@@ -748,12 +719,12 @@ const ChatsListPage = () => {
           onClick={() => (editMode ? exitEditMode() : setEditMode(true))}
           className="px-4 py-1.5 rounded-full text-[13px] font-medium text-[var(--accent)] bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl border border-neutral-200/60 dark:border-white/10 hover:bg-neutral-200/50 dark:hover:bg-neutral-800/80 transition-all shadow-sm active:scale-95 select-none"
         >
-          {editMode ? 'Bekor qilish' : 'Tahrirlash'}
+          {editMode ? t('common.cancel') : t('common.confirm')}
         </button>
 
         {/* Chatlar Yozuvi (Card ichida emas, ozod va toza) */}
         <h1 className="text-[18px] font-bold text-neutral-900 dark:text-white tracking-wide">
-          Chatlar
+          {t('nav.chats')}
         </h1>
 
         {/* Barchasi / Hamma Tugmasi (Liquid Capsule Style) */}
@@ -763,7 +734,7 @@ const ChatsListPage = () => {
               onClick={handleSelectAll}
               className="px-3.5 py-1.5 rounded-full text-[13px] font-medium text-[var(--accent)] bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl border border-neutral-200/60 dark:border-white/10 hover:bg-neutral-200/50 dark:hover:bg-neutral-800/80 transition-all shadow-sm active:scale-95 select-none"
             >
-              {selected.size === filtered.length ? 'Hamma' : 'Barchasi'}
+              {t('chats.all')}
             </button>
           )}
         </div>
@@ -775,7 +746,7 @@ const ChatsListPage = () => {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Chatlarni qidirish..."
+          placeholder={t('chat.search_placeholder')}
           className="flex-1 bg-transparent outline-none text-[14px] text-neutral-900 dark:text-white placeholder:text-neutral-400"
         />
         {search && (
@@ -803,7 +774,7 @@ const ChatsListPage = () => {
                     : 'bg-white/60 dark:bg-neutral-900/60 text-neutral-600 dark:text-neutral-300 border-neutral-200/50 dark:border-white/10 hover:bg-neutral-200/50 dark:hover:bg-neutral-800/60'
                 }`}
               >
-                {cat.label}
+                {t(cat.labelKey)}
               </button>
             );
           })}
@@ -813,7 +784,7 @@ const ChatsListPage = () => {
       {/* CHATS LIST (Oddiy barqaror background va silliq ishlash) */}
       <div className="flex-1 overflow-y-auto custom-scrollbar pb-36 px-0.5">
         {!isInitialized && !conversations.length ? (
-          <Loader text="Yuklanmoqda..." />
+          <Loader text={t('common.loading')} />
         ) : (
           <>
             {filtered.length > 0 && (
@@ -947,7 +918,7 @@ const ChatsListPage = () => {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 80, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 350, damping: 25 }}
-            className="fixed bottom-[calc(env(safe-area-inset-bottom)+90px)] sm:bottom-30 left-4 right-4 z-40 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-2xl border border-neutral-200/80 dark:border-white/10 rounded-2xl p-3 shadow-xl flex items-center justify-around"
+            className="fixed bottom-[calc(env(safe-area-inset-bottom)+90px)] sm:bottom-24 left-4 right-4 max-w-md mx-auto z-40 glass-liquid-thick border border-neutral-200/80 dark:border-white/12 rounded-[26px] p-3 shadow-2xl flex items-center justify-around"
           >
             <button
               onClick={handleMute}
@@ -955,7 +926,7 @@ const ChatsListPage = () => {
               className="flex flex-col items-center gap-1 text-neutral-600 dark:text-neutral-300 disabled:opacity-40 hover:text-[var(--accent)] transition-colors"
             >
               <VolumeX size={20} />
-              <span className="text-[10px] font-medium">Ovozsiz</span>
+              <span className="text-[10px] font-medium">{t('call.mic_muted')}</span>
             </button>
 
             <button
@@ -964,7 +935,7 @@ const ChatsListPage = () => {
               className="flex flex-col items-center gap-1 text-neutral-600 dark:text-neutral-300 disabled:opacity-40 hover:text-[var(--accent)] transition-colors"
             >
               <Pin size={20} />
-              <span className="text-[10px] font-medium">Mahkamlash</span>
+              <span className="text-[10px] font-medium">Pin</span>
             </button>
 
             {allSelectedArePrivate && (
@@ -974,7 +945,7 @@ const ChatsListPage = () => {
                 className="flex flex-col items-center gap-1 text-amber-500 disabled:opacity-40 hover:opacity-80 transition-opacity"
               >
                 <Ban size={20} />
-                <span className="text-[10px] font-medium">Bloklash</span>
+                <span className="text-[10px] font-medium">{t('profile.block')}</span>
               </button>
             )}
 
@@ -986,7 +957,7 @@ const ChatsListPage = () => {
               >
                 <Trash2 size={20} />
                 <span className="text-[10px] font-medium">
-                  O'chirish {selected.size > 0 ? `(${selected.size})` : ''}
+                  {t('common.delete')} {selected.size > 0 ? `(${selected.size})` : ''}
                 </span>
               </button>
             )}

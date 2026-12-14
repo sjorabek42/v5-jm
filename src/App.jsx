@@ -28,6 +28,7 @@ const ForgotPassword = lazy(() => import('./components/auth/ForgotPassword'));
 const ContactsPage = lazy(() => import('./pages/ContactsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const UserProfilePage = lazy(() => import('./pages/UserProfilePage'));
+const PublicUsernamePage = lazy(() => import('./pages/PublicUsernamePage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const GlobalCallLayer = lazy(() => import('./components/call/GlobalCallLayer'));
 const ChatPage = lazy(() => import('./pages/ChatPage'));
@@ -410,6 +411,7 @@ const AppRoutes = () => {
             <Route path="/profile/:userId" element={<AnimatedPage><UserProfilePage /></AnimatedPage>} />
             <Route path="/settings/*" element={<SettingsPage />} />
           </Route>
+          <Route path="/:username" element={<AnimatedPage><PublicUsernamePage /></AnimatedPage>} />
           <Route
             path="*"
             element={
@@ -534,6 +536,25 @@ const App = () => {
       console.error('Push ulashda xatolik yuz berdi:', err);
     });
   }, [currentUser?.id, currentUser?.user?.id]);
+
+  // Asosiy sahifa chunk'larini fonda oldindan yuklash (tablar orasida kechikishsiz o'tish)
+  useEffect(() => {
+    if (!isAuth) return undefined;
+    const prefetch = () => {
+      import('./pages/ChatPage');
+      import('./pages/ContactsPage');
+      import('./pages/SettingsPage');
+      import('./pages/UserProfilePage');
+    };
+    const id =
+      typeof window.requestIdleCallback === 'function'
+        ? window.requestIdleCallback(prefetch, { timeout: 1500 })
+        : setTimeout(prefetch, 400);
+    return () => {
+      if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(id);
+      else clearTimeout(id);
+    };
+  }, [isAuth]);
 
   return (
     <LazyMotion features={domMax} strict>

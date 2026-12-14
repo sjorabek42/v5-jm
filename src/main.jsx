@@ -113,8 +113,8 @@ if (splash) {
   setTimeout(() => splash.remove(), 260);
 }
 
-// 🟢 SERVICE WORKER RO'YXATDAN O'TKAZISH
-if ('serviceWorker' in navigator) {
+// 🟢 SERVICE WORKER RO'YXATDAN O'TKAZISH (faqat production build'da)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js')
       .then((registration) => {

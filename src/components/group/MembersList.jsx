@@ -13,6 +13,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { usePresence } from '../../hooks/usePresence';
 import ContactProfileModal from '../contacts/ContactProfileModal';
 import { showToast } from '../../utils/notificationManager';
+import { useTranslation } from '../../i18n';
 
 const ToggleSwitch = ({ checked, onChange, disabled }) => (
   <button
@@ -45,7 +46,7 @@ const RoleBadge = ({ role }) => {
 };
 
 /* --- A'ZO QO'SHISH MODALI --- */
-const AddMemberModal = ({ groupId, groupName, existingMemberUserIds, currentUser, onClose, onMemberAdded }) => {
+const AddMemberModal = ({ groupId, groupName, isChannel, existingMemberUserIds, currentUser, onClose, onMemberAdded }) => {
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [addingId, setAddingId] = useState(null);
@@ -143,13 +144,13 @@ const AddMemberModal = ({ groupId, groupName, existingMemberUserIds, currentUser
         return;
       }
 
-      const { data: targetPrivacy } = await supabase
-        .from('user_privacy_settings')
-        .select('group_invite_privacy')
-        .eq('user_id', targetUserId)
+      const { data: targetProfile } = await supabase
+        .from('profiles')
+        .select('privacy_settings')
+        .eq('id', targetUserId)
         .maybeSingle();
 
-      const privacySetting = targetPrivacy?.group_invite_privacy || 'everybody';
+      const privacySetting = targetProfile?.privacy_settings?.invite_to_groups || 'everybody';
 
       if (privacySetting === 'nobody') {
         showToast(`${candidate.displayName} uni guruhlarga qo'shishni taqiqlab qo'ygan.`, 'error');
@@ -182,14 +183,6 @@ const AddMemberModal = ({ groupId, groupName, existingMemberUserIds, currentUser
         }]);
 
       if (insertError) throw insertError;
-
-      const myName = `${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim() || 'Foydalanuvchi';
-      await supabase.from('messages').insert([{
-        group_id: groupId,
-        sender_id: currentUser.id,
-        content: `${myName} ${candidate.displayName}ni guruhga qo'shdi`,
-        is_system_message: true,
-      }]);
 
       showToast(`${candidate.displayName} guruhga qo'shildi!`, 'success');
       onMemberAdded();
@@ -460,7 +453,7 @@ const MemberMenu = ({
 
 /* --- CARD STILIDA FOYDALANUVCHI QATORI --- */
 const MemberRow = ({
-  member, isMe, isOnline, groupId, canManage, canPromote, canDemote, canBlock, canManagePerms, canKick, onUpdate, onSelectUser, contactsMap
+  member, isMe, isOnline, groupId, isChannel, canManage, canPromote, canDemote, canBlock, canManagePerms, canKick, onUpdate, onSelectUser, contactsMap
 }) => {
   const currentUser = useSelector(selectUser);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -644,15 +637,18 @@ const MemberRow = ({
 
 /* --- ASOSIY A'ZOLAR RO'YXATI COMPONENTI --- */
 const MembersList = ({ members: initialMembers = [], group, onCloseSidebar }) => {
+  const { t } = useTranslation();
   const currentUser = useSelector(selectUser);
   const isOwner = useSelector(selectIsOwner);
   const isAdmin = useSelector(selectIsAdmin);
   const { canBlockUsers, isHigherThan } = usePermissions();
   const { isUserOnline } = usePresence(group?.id);
   const groupId = group?.id;
+  const isChannel = group?.type === 'channel' || group?.is_channel === true;
 
   const [search, setSearch] = useState('');
   const [localMembers, setLocalMembers] = useState(initialMembers);
+  const [visibleCount, setVisibleCount] = useState(10);
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [contactsMap, setContactsMap] = useState({});
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -720,14 +716,21 @@ const MembersList = ({ members: initialMembers = [], group, onCloseSidebar }) =>
     return new Set(localMembers.map(m => m.user_id));
   }, [localMembers]);
 
+  const isCurrentUserMember = Boolean(currentUser?.id && existingMemberUserIds.has(currentUser.id));
+
   const handleMemberKicked = (kickedUserId) => {
     setLocalMembers(prev => prev.filter(m => m.user_id !== kickedUserId));
   };
 
   const filteredMembers = useMemo(() => {
+    // Kanalda faqat admin va asoschilar ko'rinadi
+    const baseList = isChannel
+      ? localMembers.filter((m) => m.role === 'owner' || m.role === 'admin')
+      : localMembers;
+
     const q = search.toLowerCase().trim();
-    if (!q) return localMembers;
-    return localMembers.filter(m => {
+    if (!q) return baseList;
+    return baseList.filter(m => {
       const savedName = contactsMap[m.user_id];
       const fullName = savedName || `${m.profiles?.first_name || ''} ${m.profiles?.last_name || ''}`;
       return (
@@ -735,7 +738,12 @@ const MembersList = ({ members: initialMembers = [], group, onCloseSidebar }) =>
         m.profiles?.username?.toLowerCase().includes(q)
       );
     });
-  }, [localMembers, search, contactsMap]);
+  }, [localMembers, search, contactsMap, isChannel]);
+
+  const displayedMembers = useMemo(
+    () => filteredMembers.slice(0, visibleCount),
+    [filteredMembers, visibleCount]
+  );
 
   const handleCloseAll = () => {
     setSelectedUserId(null);
@@ -758,18 +766,20 @@ const MembersList = ({ members: initialMembers = [], group, onCloseSidebar }) =>
             className="flex-1 bg-transparent text-[14px] font-medium text-neutral-900 dark:text-white placeholder:text-neutral-400 outline-none"
           />
         </div>
-        <button
-          onClick={() => setAddModalOpen(true)}
-          className="h-11 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold text-[14px] flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-500/20 shrink-0 w-full sm:w-auto"
-        >
-          <UserPlus size={18} />
-          <span>A'zo qo'shish</span>
-        </button>
+        {isCurrentUserMember && (
+          <button
+            onClick={() => setAddModalOpen(true)}
+            className="h-11 px-4 rounded-2xl bg-[var(--accent)] hover:brightness-110 active:scale-95 text-white font-bold text-[14px] flex items-center justify-center gap-2 transition-all shadow-md shadow-[var(--accent)]/25 shrink-0 w-full sm:w-auto"
+          >
+            <UserPlus size={18} />
+            <span>{t('group.add_member')}</span>
+          </button>
+        )}
       </div>
 
-      {/* A'ZOLAR RO'YXATI (CARD STYLE) */}
+      {/* A'ZOLAR RO'YXATI (CARD STYLE — 10 tadan sahifalanadi) */}
       <div className="flex flex-col gap-2.5 py-1">
-        {filteredMembers.map((m) => {
+        {displayedMembers.map((m) => {
           const isMe = m.user_id === currentUser?.id;
           const canManage = isOwner || (isAdmin && m.role === 'user');
           const canPromote = isOwner;
@@ -785,6 +795,7 @@ const MembersList = ({ members: initialMembers = [], group, onCloseSidebar }) =>
               isMe={isMe}
               isOnline={isUserOnline(m.user_id)}
               groupId={groupId}
+              isChannel={isChannel}
               canManage={canManage}
               canPromote={canPromote}
               canDemote={canDemote}
@@ -797,6 +808,15 @@ const MembersList = ({ members: initialMembers = [], group, onCloseSidebar }) =>
             />
           );
         })}
+        {filteredMembers.length > visibleCount && (
+          <button
+            type="button"
+            onClick={() => setVisibleCount((c) => c + 10)}
+            className="mt-1 py-2.5 px-4 rounded-2xl glass-liquid-card border border-black/5 dark:border-white/10 text-xs font-semibold text-[var(--accent)] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] active:scale-[0.98] transition-all"
+          >
+            {t('group.load_more')} ({filteredMembers.length - visibleCount})
+          </button>
+        )}
       </div>
 
       <AnimatePresence>
@@ -804,6 +824,7 @@ const MembersList = ({ members: initialMembers = [], group, onCloseSidebar }) =>
           <AddMemberModal
             groupId={groupId}
             groupName={group?.name}
+            isChannel={isChannel}
             existingMemberUserIds={existingMemberUserIds}
             currentUser={currentUser}
             onClose={() => setAddModalOpen(false)}

@@ -13,6 +13,7 @@ import Avatar from '../components/ui/Avatar';
 import Loader from '../components/ui/Loader';
 import ContactProfileModal from '../components/contacts/ContactProfileModal';
 import AddContactModal from '../components/contacts/AddContactModal';
+import { useTranslation } from '../i18n';
 
 // Alifbo bo'yicha guruhlash (Algoritmik optimizatsiya)
 const groupByLetter = (contacts) => {
@@ -58,6 +59,7 @@ const ContactItem = memo(({ contact, onSelect }) => {
 ContactItem.displayName = 'ContactItem';
 
 const ContactsPage = () => {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const currentUser = useSelector(selectUser);
 
@@ -128,7 +130,7 @@ const ContactsPage = () => {
       {/* Header & Search Bar */}
       <div className="px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-2 shrink-0 lg:max-w-2xl lg:mx-auto lg:w-full">
         <div className="flex items-center justify-between mb-3">
-          <h1 className="text-[19px] font-bold text-neutral-900 dark:text-white">Kontaktlar</h1>
+          <h1 className="text-[19px] font-bold text-neutral-900 dark:text-white">{t('contacts.title')}</h1>
           <button
             onClick={() => setAddOpen(true)}
             className="w-9 h-9 flex items-center justify-center rounded-full bg-[var(--accent)]/10 text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-colors transform-gpu active:scale-95"
@@ -141,7 +143,7 @@ const ContactsPage = () => {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Kontaktlarni qidirish..."
+            placeholder={t('contacts.search')}
             className="flex-1 bg-transparent outline-none text-[14px] text-neutral-900 dark:text-white placeholder:text-neutral-400"
           />
         </div>
@@ -150,17 +152,17 @@ const ContactsPage = () => {
       {/* Contacts List */}
       <div className="flex-1 overflow-y-auto custom-scrollbar pb-4 will-change-scroll transform-gpu overscroll-y-contain lg:max-w-2xl lg:mx-auto lg:w-full">
         {loading && !initialized ? (
-          <Loader text="Yuklanmoqda..." />
+          <Loader text={t('common.loading')} />
         ) : contacts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 px-8 text-center">
             <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-white/5 flex items-center justify-center">
               <UserPlus size={28} className="text-neutral-400" />
             </div>
             <p className="text-[14px] font-semibold text-neutral-600 dark:text-white/60">
-              Hali kontaktlaringiz yo'q
+              {t('contacts.empty')}
             </p>
             <button onClick={() => setAddOpen(true)} className="text-[13px] font-bold text-[var(--accent)]">
-              Birinchi kontaktni qo'shish
+              {t('contacts.add')}
             </button>
           </div>
         ) : (

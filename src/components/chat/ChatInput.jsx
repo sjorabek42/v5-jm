@@ -22,6 +22,7 @@ const AttachmentSheet = lazy(() => import('./AttachmentSheet'));
 const LocationShareModal = lazy(() => import('./LocationShareModal'));
 const PollCreateModal = lazy(() => import('./PollCreateModal'));
 import { supabase } from '../../config/supabaseClient';
+import { useTranslation } from '../../i18n';
 
 // ===========================================================================
 // JORA BRIDGE (FLUTTER NATIVE <-> BROWSER GİBRID QATLAMI)
@@ -212,7 +213,7 @@ const triggerSmartVibrate = (pattern) => {
 // GEMINI API VA YORDAMCHI FUNKSIYALAR
 // ===========================================================================
 
-const GEMINI_API_KEY = import.meta.env.VITE_GOOGLE_API_KEY;
+const GEMINI_API_KEY = import.meta.env.VITE_GOOGLE_API_KEY;;
 
 const JORAAI_SYSTEM_PROMPT = `Siz JoraAI deb nomlangan aqlli va yordamchi sun'iy intellekt assistentisiz. 
 Foydalanuvchi bilan do'stona va samimiy muloqot qilasiz. O'zingizni har doim faqat va faqat JoraAI deb tanishtirasiz. 
@@ -457,6 +458,7 @@ const ChatInput = ({
   onJoin,
   onUnblock,
 }) => {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
 
   const replyTo = useSelector(selectReplyTo);
@@ -464,7 +466,35 @@ const ChatInput = ({
   const currentUser = useSelector(selectUser);
   const membership = useSelector((state) => state.auth.membership);
 
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => {
+    if (!groupId) return '';
+    try {
+      return localStorage.getItem(`chat_draft_${groupId}`) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  // Chat almashganda qoralamani (draft) yuklash
+  useEffect(() => {
+    if (!groupId || editingMessage) return;
+    try {
+      setText(localStorage.getItem(`chat_draft_${groupId}`) || '');
+    } catch {
+      setText('');
+    }
+  }, [groupId, editingMessage]);
+
+  // Qoralamani avtomatik saqlash
+  useEffect(() => {
+    if (!groupId || editingMessage) return;
+    try {
+      if (text) localStorage.setItem(`chat_draft_${groupId}`, text);
+      else localStorage.removeItem(`chat_draft_${groupId}`);
+    } catch {
+      /* ignore */
+    }
+  }, [text, groupId, editingMessage]);
   const [file, setFile] = useState(null);
   const [mediaMode, setMediaMode] = useState('voice');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -504,8 +534,8 @@ const ChatInput = ({
     if (isGlobalBlocked) return "Akkauntingiz tizim tomonidan bloklangan.";
     if (!isMember && (isGroup || isChannel)) return "join_required";
     if (isBlockedInGroup) return "Siz ushbu guruhda xabar yuborishdan mahrum qilingansiz.";
-    if (isPrivate && !isAiChat && isBlocked) return "Siz ushbu foydalanuvchini bloklagansiz. Xabar yuborish uchun blokdan chiqaring.";
-    if (isPrivate && !isAiChat && isBlockedByBuddy) return "Ushbu foydalanuvchi sizni bloklagan. Xabar yubora olmaysiz.";
+    if ((isPrivate || isAiChat) && isBlocked) return "Siz ushbu foydalanuvchini bloklagansiz. Xabar yuborish uchun blokdan chiqaring.";
+    if ((isPrivate || isAiChat) && isBlockedByBuddy) return "Ushbu foydalanuvchi sizni bloklagan. Xabar yubora olmaysiz.";
     return null;
   }, [isGlobalBlocked, isMember, isGroup, isChannel, isBlockedInGroup, isPrivate, isBlocked, isBlockedByBuddy, isAiChat]);
 
@@ -1003,10 +1033,9 @@ const ChatInput = ({
                 onChange={(e) => { setText(e.target.value); onTyping?.(); }}
                 disabled={!showTextInputs}
                 placeholder={
-                  !canSendAnything ? "Sizga xabar yuborish ruxsat etilmagan" :
-                    file ? "Izoh yozing..." :
-                      isAiChat ? "JoraAI bilan suhbat..." :
-                        isChannel ? "Kanalga xabar yuborish..." : "Xabar..."
+                  !canSendAnything ? t('common.error') :
+                    file ? t('chat.type_message') :
+                      t('chat.type_message')
                 }
                 className={`flex-1 w-[100px] py-3 bg-transparent text-neutral-900 dark:text-white outline-none resize-none text-[16px] min-h-[44px] max-h-[160px] custom-scrollbar leading-[1.3] placeholder:text-neutral-400 dark:placeholder:text-white/40 transition-opacity duration-300 ${!showTextInputs ? 'opacity-50 cursor-not-allowed' : ''}`}
                 rows={1}

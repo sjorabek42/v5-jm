@@ -76,12 +76,11 @@ export const DynamicIslandToaster = () => {
                 /* Dynamic Island: Kichik nuqtadan sekin tekis kengayuvchi elastik animatsiya */
                 initial={{
                   opacity: 0,
-                  y: -32,
-                  scaleX: 0.15,
-                  scaleY: 0.2,
-                  filter: 'blur(16px)',
+                  y: -28,
+                  scaleX: 0.25,
+                  scaleY: 0.3,
                   transition: {
-                    duration: 0.38,
+                    duration: 0.28,
                     ease: [0.32, 0, 0.15, 1],
                   },
                 }}
@@ -90,28 +89,26 @@ export const DynamicIslandToaster = () => {
                   y: 0,
                   scaleX: 1,
                   scaleY: 1,
-                  filter: 'blur(0px)',
                   transition: {
                     type: 'spring',
-                    stiffness: 280,
-                    damping: 24,
-                    mass: 0.85,
+                    stiffness: 340,
+                    damping: 26,
+                    mass: 0.75,
                   },
                 }}
                 exit={{
                   opacity: 0,
-                  y: -28,
-                  scaleX: 0.2,
-                  scaleY: 0.2,
-                  filter: 'blur(12px)',
+                  y: -24,
+                  scaleX: 0.3,
+                  scaleY: 0.3,
                   transition: {
-                    duration: 0.38,
+                    duration: 0.24,
                     ease: [0.32, 0, 0.15, 1],
                   },
                 }}
                 style={{
                   ...t.style,
-                  willChange: 'transform, opacity, filter',
+                  willChange: 'transform, opacity',
                 }}
                 /* Crystal Clear Liquid Glass Shisha idishi */
                 className="relative flex items-center gap-3 px-4 py-2.5 max-w-[90vw] sm:max-w-sm rounded-full bg-slate-900/40 dark:bg-black/40 backdrop-blur-3xl border border-white/30 dark:border-white/20 shadow-[0_20px_40px_rgba(0,0,0,0.35),_inset_0_1px_1px_rgba(255,255,255,0.6),_inset_0_-1px_1px_rgba(0,0,0,0.2)] overflow-hidden select-none"

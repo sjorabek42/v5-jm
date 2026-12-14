@@ -158,11 +158,24 @@ const VideoPlayer = ({ url, fileName, fileSize, duration: msgDuration, isMe, can
     <div className="px-0 pt-0 pb-0">
       <div
         ref={wrapRef}
-        className="relative overflow-hidden bg-black cursor-pointer select-none"
-        style={{ borderRadius: '14px 14px 0 0', maxWidth: 280, aspectRatio: '16/9' }}
-        onClick={handleTap}
+        className="relative overflow-hidden bg-black cursor-pointer select-none flex items-center justify-center rounded-t-[14px]"
+        style={{ maxWidth: 300, maxHeight: 380 }}
+        onClick={() => {
+          videoRef.current?.pause();
+          setIsPlaying(false);
+          setShowViewer(true);
+        }}
       >
-        <video ref={videoRef} src={url} playsInline preload="metadata" className="w-full h-full object-cover" />
+        <video
+          ref={videoRef}
+          src={url}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          className="w-full h-auto max-h-[380px] object-contain"
+        />
 
         <div className={['absolute inset-0 flex items-center justify-center transition-opacity duration-200', isPlaying && !showControls ? 'opacity-0' : 'opacity-100'].join(' ')}>
           {(!isPlaying || showControls) && <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />}

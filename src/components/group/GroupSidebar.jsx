@@ -22,13 +22,15 @@ const VoiceTab = lazy(() => import('./media_gallery/VoiceTab'));
 const MembersList = lazy(() => import('./MembersList'));
 const GroupSettings = lazy(() => import('./GroupSettings'));
 
+import { useTranslation } from '../../i18n';
+
 const TABS = [
-  { id: 'members', label: "A'zolar", Icon: Users },
-  { id: 'media', label: 'Media', Icon: Image },
-  { id: 'files', label: 'Fayl', Icon: FileText },
-  { id: 'links', label: 'Havola', Icon: Link2 },
-  { id: 'voice', label: 'Ovoz', Icon: Mic },
-  { id: 'settings', label: 'Sozlama', Icon: Settings },
+  { id: 'members', labelKey: 'group.members', Icon: Users },
+  { id: 'media', labelKey: 'group.media', Icon: Image },
+  { id: 'files', labelKey: 'group.files', Icon: FileText },
+  { id: 'links', labelKey: 'group.links', Icon: Link2 },
+  { id: 'voice', labelKey: 'group.voice', Icon: Mic },
+  { id: 'settings', labelKey: 'group.settings', Icon: Settings },
 ];
 
 const USERNAME_REGEX = /^[a-zA-Z][a-zA-Z0-9_]{4,31}$/;
@@ -74,6 +76,7 @@ const SettingsSubHeader = memo(({ title, onBackOverride }) => {
 SettingsSubHeader.displayName = 'SettingsSubHeader';
 
 const GroupSidebar = memo(({ isOpen, onClose, group: initialGroup, members = [], onlineCount = 0 }) => {
+  const { t } = useTranslation();
   const isAdmin = useReduxSelector(selectIsAdmin);
   const isOwner = useReduxSelector(selectIsOwner);
   const canEdit = useMemo(() => isAdmin || isOwner, [isAdmin, isOwner]);
@@ -549,16 +552,16 @@ const GroupSidebar = memo(({ isOpen, onClose, group: initialGroup, members = [],
 
               {/* Tabs Section */}
               <div className="sticky top-0 z-20 bg-white/90 dark:bg-[#15161f]/90 backdrop-blur-xl border-b border-neutral-200 dark:border-white/5 p-1 flex gap-0.5 transition-colors duration-300 overflow-x-auto no-scrollbar">
-                {TABS.map(({ id, Icon, label }) => (
+                {TABS.map(({ id, Icon, labelKey }) => (
                   <button
                     key={id}
                     onClick={() => setActiveTab(id)}
-                    className={`flex-1 min-w-[64px] flex flex-col items-center py-2.5 text-[10.5px] font-bold uppercase tracking-wide transition-all rounded-xl ${
+                    className={`shrink-0 min-w-[76px] flex flex-col items-center py-2.5 px-2 text-[10.5px] font-bold uppercase tracking-wide transition-all rounded-xl ${
                       activeTab === id ? 'text-[var(--accent)] bg-[var(--accent)]/10' : 'text-neutral-400 dark:text-white/40'
                     }`}
                   >
                     <Icon size={19} className="mb-1" />
-                    {label}
+                    {t(labelKey)}
                   </button>
                 ))}
               </div>

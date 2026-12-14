@@ -9,10 +9,10 @@ import { m } from 'framer-motion';
 // saqlab qolindi va endi yagona manba shu fayl.
 const AnimatedPage = ({ children }) => (
   <m.div
-    initial={{ x: '100%', opacity: 0.8 }} // O'ngdan kirib keladi
+    initial={{ x: '24px', opacity: 0 }}
     animate={{ x: 0, opacity: 1 }}
-    exit={{ x: '-20%', opacity: 0 }} // Chapga ozgina surilib yo'qoladi (iOS style)
-    transition={{ type: 'spring', stiffness: 300, damping: 30, mass: 0.8 }} // Fizik silliqlik
+    exit={{ x: '-16px', opacity: 0 }}
+    transition={{ type: 'spring', stiffness: 460, damping: 36, mass: 0.6 }}
     className="w-full h-full absolute inset-0 overflow-hidden transform-gpu will-change-transform"
   >
     {children}

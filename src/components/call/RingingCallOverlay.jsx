@@ -5,12 +5,15 @@ import { Phone, PhoneOff } from 'lucide-react';
 import { useCall, useCallStateHooks } from '@stream-io/video-react-sdk';
 import { selectUser } from '../../redux/authSlice';
 import { showToast, triggerHaptic } from '../../utils/notificationManager';
+import { useTranslation } from '../../i18n';
+import { logCallHistoryMessage } from './GlobalCallLayer';
 
 /**
  * RingingCallOverlay - Kiruvchi va chiquvchi qo'ng'iroqlar oynasi.
  * Telegram/WhatsApp uslubidagi avtomatik ovoz signali (Ringtone va Gudok) bilan.
  */
 const RingingCallOverlay = () => {
+  const { t } = useTranslation();
   const call = useCall();
   const { useCallMembers } = useCallStateHooks();
   const members = useCallMembers();
@@ -146,6 +149,10 @@ const RingingCallOverlay = () => {
     if (!call || isResponding) return;
     setIsResponding(true);
     triggerHaptic?.('light');
+    if (currentUser?.id && otherMember?.user_id) {
+      const label = `📞 ${isIncoming ? t('call.declined') : t('call.missed')}`;
+      logCallHistoryMessage(currentUser.id, otherMember.user_id, label);
+    }
     try {
       await call.leave({ reject: true, reason: isIncoming ? 'decline' : 'cancel' });
     } catch (err) {
@@ -153,7 +160,7 @@ const RingingCallOverlay = () => {
     } finally {
       setIsResponding(false);
     }
-  }, [call, isResponding, isIncoming]);
+  }, [call, isResponding, isIncoming, currentUser?.id, otherMember?.user_id, t]);
 
   if (!call) return null;
 

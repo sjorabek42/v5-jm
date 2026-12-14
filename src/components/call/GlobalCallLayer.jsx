@@ -178,8 +178,9 @@ const GlobalCallLayer = ({ children }) => {
 };
 
 /** Helper to log a call message in the private chat */
-async function logCallHistoryMessage(currentUserId, targetUserId, isVideo) {
+export async function logCallHistoryMessage(currentUserId, targetUserId, contentText) {
   try {
+    if (!currentUserId || !targetUserId || !contentText) return;
     const { data: myGroups } = await supabase
       .from('group_members')
       .select('group_id, groups!inner(type)')
@@ -202,7 +203,7 @@ async function logCallHistoryMessage(currentUserId, targetUserId, isVideo) {
       group_id: common.group_id,
       user_id: currentUserId,
       sender_id: currentUserId,
-      content: isVideo ? '📹 Video qo\'ng\'iroq' : '📞 Ovozli qo\'ng\'iroq',
+      content: contentText,
       type: 'text',
       message_type: 'text',
     });
@@ -287,7 +288,7 @@ const CallContextBridge = ({ children }) => {
           currentUser.username ||
           'User';
 
-        // Parallel network prep + call log
+        // Parallel network prep
         await Promise.allSettled([
           ensureStreamUser(targetUserIdStr),
           sendCallNotification({
@@ -297,7 +298,6 @@ const CallContextBridge = ({ children }) => {
             callerName: callerDisplayName,
             callerAvatar: currentUser.avatar_url || null,
           }),
-          logCallHistoryMessage(currentUserIdStr, targetUserIdStr, video),
         ]);
 
         if (cancelledCallIdRef.current === callId) return;

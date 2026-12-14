@@ -53,10 +53,7 @@ const SideRail = memo(() => {
               {isActive && (
                 <m.div
                   layoutId="active-liquid-pill-desktop"
-                  className="absolute inset-0 rounded-2xl bg-white/80 dark:bg-white/10 border border-white/80 dark:border-white/10
-                             shadow-[0_10px_28px_rgba(0,0,0,0.1),inset_0_1.5px_2px_rgba(255,255,255,0.9)]
-                             dark:shadow-[0_12px_30px_rgba(0,0,0,0.5),inset_0_1px_1.5px_rgba(255,255,255,0.15)]
-                             backdrop-blur-xl"
+                  className="absolute inset-0 rounded-2xl glass-liquid-lens"
                   transition={{ type: 'spring', stiffness: 380, damping: 26, mass: 0.8 }}
                 />
               )}

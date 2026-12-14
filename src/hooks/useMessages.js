@@ -25,6 +25,7 @@ import {
 import { selectUser } from '../redux/authSlice';
 
 const PAGE_SIZE = 40;
+const messagesCache = new Map();
 
 const MESSAGE_QUERY = `
   *,
@@ -71,7 +72,9 @@ export const useMessages = (groupId) => {
   const fetchMessages = useCallback(async () => {
     if (!groupId) return;
     try {
-      dispatch(setLoading(true));
+      if (!messagesCache.has(groupId)) {
+        dispatch(setLoading(true));
+      }
       const { data, error } = await supabase
         .from('messages')
         .select(MESSAGE_QUERY)
@@ -82,7 +85,9 @@ export const useMessages = (groupId) => {
       if (error) throw error;
 
       if (isMountedRef.current) {
-        dispatch(setMessages((data || []).reverse()));
+        const ordered = (data || []).reverse();
+        messagesCache.set(groupId, ordered);
+        dispatch(setMessages(ordered));
         dispatch(setHasMoreMessages((data || []).length === PAGE_SIZE));
       }
     } catch (err) {
@@ -324,8 +329,12 @@ export const useMessages = (groupId) => {
   }, [currentUser, dispatch]);
 
   useEffect(() => {
-    if (!groupId) return undefined;
+    if (!groupId) {
+      dispatch(setMessages([]));
+      return undefined;
+    }
     readMessagesSetRef.current.clear();
+    dispatch(setMessages(messagesCache.get(groupId) || []));
     fetchMessages();
 
     const channel = supabase

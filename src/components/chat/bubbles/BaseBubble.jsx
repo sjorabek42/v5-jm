@@ -3,9 +3,11 @@ import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { m, AnimatePresence } from 'framer-motion';
 import {
-  CornerUpLeft, Pencil, Trash2, Check, CheckCheck, Eye, Copy, Pin, PinOff
+  CornerUpLeft, Pencil, Trash2, Check, CheckCheck, Eye, Copy, Pin, PinOff, Forward
 } from 'lucide-react';
 
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../../../config/supabaseClient';
 import { selectUser } from '../../../redux/authSlice';
 import { setReplyTo, setEditingMessage } from '../../../redux/chatSlice';
 import { usePermissions } from '../../../hooks/usePermissions';
@@ -15,6 +17,7 @@ import { showToast, triggerHaptic } from '../../../utils/notificationManager';
 import Avatar from '../../ui/Avatar';
 import ViewersModal from '../viewers/ViewersModal';
 import ReactionViewersSheet from '../ReactionViewersSheet';
+import ForwardMessageModal from '../ForwardMessageModal';
 
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 const MOVE_CANCEL_THRESHOLD = 10;
@@ -97,14 +100,15 @@ export const FormattedText = memo(({ text, onMentionClick, isMe }) => {
 
 const ContextMenuOverlay = ({
   isOpen, position, isMe, message, children,
-  onReply, onEdit, onDelete, onReact, onCopy, onViewers, onPin, onClose,
-  canEdit, canDelete, canReply, canReactGroup, canSeeViewersGroup, canPin, isPinned,
+  onReply, onEdit, onDelete, onReact, onCopy, onViewers, onPin, onForward, onClose,
+  canEdit, canDelete, canReply, canForward, canReactGroup, canSeeViewersGroup, canPin, isPinned,
 }) => {
   useHistoryBackClose(isOpen, onClose);
   if (!isOpen) return null;
 
   const menuItems = [
     canReply && { icon: CornerUpLeft, label: 'Javob berish', action: onReply, color: 'text-neutral-900 dark:text-white' },
+    canForward && { icon: Forward, label: 'Uzatish', action: onForward, color: 'text-neutral-900 dark:text-white' },
     message.content && { icon: Copy, label: 'Nusxa olish', action: onCopy, color: 'text-neutral-900 dark:text-white' },
     canPin && { icon: isPinned ? PinOff : Pin, label: isPinned ? 'Bo\'shatish' : 'Qadash', action: onPin, color: 'text-amber-500' },
     (isMe && canSeeViewersGroup) && { icon: Eye, label: "Ko'rganlar", action: onViewers, color: 'text-neutral-900 dark:text-white' },
@@ -205,6 +209,7 @@ const BaseBubble = (props) => {
   } = props;
 
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const currentUser = useSelector(selectUser);
 
   const { canDeleteMessage, canReact, canSeeViewers, canPinMessages } = usePermissions(groupSettings);
@@ -212,6 +217,7 @@ const BaseBubble = (props) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuData, setMenuData] = useState({});
   const [viewersOpen, setViewersOpen] = useState(false);
+  const [forwardOpen, setForwardOpen] = useState(false);
   const [reactionSheet, setReactionSheet] = useState(null);
 
   const bubbleRef = useRef(null);
@@ -228,14 +234,17 @@ const BaseBubble = (props) => {
     triggerHaptic('medium');
 
     const rect = bubbleRef.current.getBoundingClientRect();
-    const menuHeightEstimate = 260;
-    const isBottomSpace = (window.innerHeight - rect.bottom) > menuHeightEstimate;
+    const menuHeightEstimate = 270;
+    const bottomReserved = 120; // ChatInput va safe-area uchun bo'sh joy
+    const isBottomSpace = (window.innerHeight - bottomReserved - rect.bottom) > menuHeightEstimate;
 
     setMenuData({
       bubbleTop: rect.top,
       bubbleLeft: rect.left,
       bubbleWidth: rect.width,
-      menuTop: isBottomSpace ? rect.bottom + 12 : Math.max(60, rect.top - menuHeightEstimate - 12),
+      menuTop: isBottomSpace
+        ? rect.bottom + 12
+        : Math.max(56, rect.top - menuHeightEstimate - 12),
       isBottomSpace,
     });
 
@@ -298,6 +307,11 @@ const BaseBubble = (props) => {
     children
   );
 
+  const activeGroup = useSelector((s) => s.groups?.groups?.find((g) => g.id === message?.group_id));
+  const isPrivateChat = activeGroup?.type === 'private' || activeGroup?.type === 'direct' || activeGroup?.type === 'joraai';
+  const isChannelChat = activeGroup?.type === 'channel' || activeGroup?.is_channel === true;
+  const viewCount = message.views_count ?? message.reads?.length ?? 0;
+
   const bubbleContent = (
     <div
       className={`relative overflow-hidden shadow-sm transition-all duration-300 ${
@@ -306,6 +320,35 @@ const BaseBubble = (props) => {
           : 'bg-[#e9e9eb] dark:bg-[#262628] text-neutral-900 dark:text-white rounded-[20px] rounded-bl-sm border border-neutral-200/50 dark:border-white/5 px-3.5 py-2'
       }`}
     >
+      {message.forwarded_from_name && (
+        <button
+          type="button"
+          onClick={async (e) => {
+            e.stopPropagation();
+            if (message.forwarded_from_user_id) {
+              navigate(`/profile/${message.forwarded_from_user_id}`);
+              return;
+            }
+            if (message.forwarded_from_group_id) {
+              const { data } = await supabase
+                .from('groups')
+                .select('id, is_public, type')
+                .eq('id', message.forwarded_from_group_id)
+                .maybeSingle();
+              if (data && (data.is_public || data.type === 'public')) {
+                navigate(`/chat/${data.id}`);
+              } else {
+                showToast('Yopiq guruh yoki kanal', 'info');
+              }
+            }
+          }}
+          className={`flex items-center gap-1 pb-1 text-[11px] font-semibold hover:underline cursor-pointer text-left ${isMe ? 'text-white/85' : 'text-[var(--accent)]'}`}
+        >
+          <Forward size={11} className="shrink-0" />
+          <span className="truncate">{message.forwarded_from_name}</span>
+        </button>
+      )}
+
       {message.is_pinned && (
         <div className={`flex items-center gap-1 pb-1 text-[10px] font-bold uppercase tracking-wide ${isMe ? 'text-white/70' : 'text-neutral-500 dark:text-white/50'}`}>
           <Pin size={10} /> Qadalgan
@@ -319,7 +362,13 @@ const BaseBubble = (props) => {
           <span className={`text-[10px] ${isMe ? 'text-white/70' : 'text-neutral-500 dark:text-white/50'}`}>tahrirlangan</span>
         )}
         <span className={`text-[10px] font-medium tabular-nums ${isMe ? 'text-white/80' : 'text-neutral-500 dark:text-white/60'}`}>{formatMessageTime(message.created_at)}</span>
-        {isMe && (
+        {isChannelChat && (
+          <span className={`inline-flex items-center gap-0.5 text-[10px] font-medium tabular-nums ${isMe ? 'text-white/80' : 'text-neutral-500 dark:text-white/60'}`}>
+            <Eye size={11} />
+            {viewCount}
+          </span>
+        )}
+        {isMe && !isChannelChat && (
           <button type="button" className="cursor-pointer" onClick={(e) => { e.stopPropagation(); setViewersOpen(true); }}>
             {(message.reads?.length > 0) ? <CheckCheck size={14} className="text-[var(--accent-light)]" /> : <Check size={14} className="text-white/80" />}
           </button>
@@ -327,9 +376,6 @@ const BaseBubble = (props) => {
       </div>
     </div>
   );
-
-  const activeGroup = useSelector((s) => s.groups?.groups?.find((g) => g.id === message?.group_id));
-  const isPrivateChat = activeGroup?.type === 'private' || activeGroup?.type === 'direct' || activeGroup?.type === 'joraai';
 
   return (
     <>
@@ -404,12 +450,14 @@ const BaseBubble = (props) => {
             canEdit={isMe}
             canDelete={canDeleteMessage(message.user_id, currentUser?.id)}
             canReply
+            canForward={(props.groupSettings?.allow_forwarding ?? activeGroup?.allow_forwarding) !== false}
             canReactGroup={canReact}
             canSeeViewersGroup={canSeeViewers}
             canPin={canPinMessages}
             isPinned={message.is_pinned}
             onClose={() => setMenuOpen(false)}
             onReply={() => dispatch(setReplyTo(message))}
+            onForward={() => setForwardOpen(true)}
             onEdit={() => dispatch(setEditingMessage(message))}
             onCopy={() => { navigator.clipboard.writeText(message.content || ''); showToast('Nusxa olindi', 'success', { duration: 1200 }); }}
             onDelete={() => onDelete(message.id)}
@@ -425,6 +473,14 @@ const BaseBubble = (props) => {
       </AnimatePresence>
 
       {viewersOpen && <ViewersModal isOpen={viewersOpen} onClose={() => setViewersOpen(false)} reads={message.reads} />}
+      {forwardOpen && (
+        <ForwardMessageModal
+          isOpen={forwardOpen}
+          onClose={() => setForwardOpen(false)}
+          message={message}
+          sourceGroup={activeGroup}
+        />
+      )}
       {reactionSheet && (
         <ReactionViewersSheet
           isOpen={!!reactionSheet}

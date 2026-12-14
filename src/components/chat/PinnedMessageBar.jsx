@@ -133,7 +133,7 @@ const PinnedMessageBar = ({ groupId, canUnpin, onScrollToMessage, onUnpin }) => 
           animate={{ height: 'auto', opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
           transition={{ type: 'spring', damping: 28, stiffness: 380 }}
-          className="w-full shrink-0 overflow-hidden relative z-20  transition-colors select-none mt-[67px]"
+          className="w-full shrink-0 overflow-hidden relative z-20 transition-colors select-none"
         >
           <div className="flex items-center justify-between px-3.5 py-1.5 gap-2">
             {/* Xabarga o'tish (Scroll) */}

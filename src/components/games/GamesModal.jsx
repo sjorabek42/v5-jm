@@ -9,28 +9,20 @@ import Loader from '../ui/Loader';
 // ekrani endi CS16/Neon War/Piano kabi "og'ir" o'yinlarning kodini
 // ko'tarmaydi. Ular faqat foydalanuvchi aynan o'sha o'yinni ochganda
 // yuklanadi (aksariyat odam hech qachon ochmaydi).
-const Game2048 = lazy(() => import('./Game2048'));
 const SnakeGame = lazy(() => import('./SnakeGame'));
 const TicTacToeOnline = lazy(() => import('./TicTacToeOnline'));
-const NeonWar = lazy(() => import('./NeonWar'));
-const CS16Game = lazy(() => import('./CS16Game'));
-const PianoGame = lazy(() => import('./PianoGame'));
 
 const GAMES = [
-  { id: 'cs16', title: 'Counter-Strike 1.6', desc: 'Original 3D Multiplayer jang', Icon: Target, color: 'from-orange-500 to-amber-600', mode: 'online' },
-  { id: 'piano', title: 'Piano Academy', desc: 'Haqiqiy pianino chalishni o\'rganing', Icon: Music, color: 'from-emerald-500 to-teal-600', mode: 'offline' }, // Ro'yxatga qo'shildi
-  { id: 'neon', title: 'Neon War', desc: 'Dahshatli kosmik action', Icon: Crosshair, color: 'from-pink-500 to-rose-600', mode: 'offline' },
-  { id: '2048', title: '2048', desc: 'Raqamlarni birlashtiring', Icon: Grid3x3, color: 'from-amber-400 to-orange-500', mode: 'offline' },
-  { id: 'snake', title: 'Ilon', desc: 'Klassik ilon o\'yini', Icon: Zap, color: 'from-emerald-400 to-teal-500', mode: 'offline' },
   { id: 'tictactoe', title: 'X-O', desc: 'Real vaqtda guruhdoshingiz bilan', Icon: Hash, color: 'from-blue-400 to-indigo-500', mode: 'online' },
+  { id: 'snake', title: 'Iloncha', desc: 'Klassik ilon o\'yini', Icon: Zap, color: 'from-emerald-400 to-teal-500', mode: 'offline' },
 ];
 
 /**
  * Barcha turdagi o'yinlarni birlashtiruvchi markaziy o'yinlar modali.
  * Neon War, CS 1.6 va Piano Academy kabi og'ir/keng o'yinlar uchun full-screen rejimini qo'llaydi.
  */
-const GamesModal = ({ isOpen, onClose, groupId }) => {
-  const [activeGame, setActiveGame] = useState(null);
+const GamesModal = ({ isOpen, onClose, groupId, initialGame = null, isChannel = false }) => {
+  const [activeGame, setActiveGame] = useState(initialGame);
   
   useHistoryBackClose(isOpen, onClose);
   useHistoryBackClose(!!activeGame, () => setActiveGame(null));
@@ -41,7 +33,7 @@ const GamesModal = ({ isOpen, onClose, groupId }) => {
   };
 
   // Pianino ham keng ekran talab qilgani uchun uni ham Fullscreen ro'yxatiga kiritdik
-  const isFullscreenGame = activeGame === 'neon' || activeGame === 'cs16' || activeGame === 'piano';
+  const isFullscreenGame = false;
 
   return createPortal(
     <AnimatePresence>
@@ -119,9 +111,8 @@ const GamesModal = ({ isOpen, onClose, groupId }) => {
                 ) : (
                   <div className="p-4 flex justify-center items-center min-h-[240px] w-full">
                     <Suspense fallback={<Loader />}>
-                      {activeGame === '2048' && <Game2048 />}
                       {activeGame === 'snake' && <SnakeGame />}
-                      {activeGame === 'tictactoe' && <TicTacToeOnline groupId={groupId} />}
+                      {activeGame === 'tictactoe' && <TicTacToeOnline groupId={groupId} isChannel={isChannel} />}
                     </Suspense>
                   </div>
                 )}
