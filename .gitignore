@@ -1,0 +1,33 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# MUHIM (Security): .env haqiqiy Supabase/boshqa xizmat kalitlarini o'z ichiga
+# oladi. Ilgari bu yerda yo'q edi — ya'ni birinchi `git push`da bu fayl
+# repozitoriyga tushib, tarixda abadiy qolib ketishi mumkin edi (keyinroq
+# o'chirilsa ham). Har bir muhit o'zining .env faylini .env.example asosida
+# yaratishi kerak.
+.env
+.env.*
+!.env.example
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

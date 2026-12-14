@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="uz" translate="no" class="notranslate" google="notranslate">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Jora Messenger — Tezkor va xavfsiz muloqot platformasi</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <!-- Primary SEO -->
+    <meta name="description" content="Jora Messenger — tezkor, xavfsiz va zamonaviy chat ilovasi. Shaxsiy va guruh suhbatlari, ovozli va videoqo'ng'iroqlar, kanallar va xavfsiz muloqot." />
+    <meta name="keywords" content="Jora Messenger, Jora Chat, Uzbek Messenger, Uzbekistan chat, xavfsiz chat, tezkor messenger" />
+    <meta name="author" content="Jora Messenger" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    
+    <!-- Canonical URL (Google va boshqa qidiruv botlari uchun to'liq manzil) -->
+    <link rel="canonical" href="https://joramessanger.vercel.app/" />
+    
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="google-site-verification" content="JGg751fwC1tsIWDMp60q4vRcVEuHFZQbBPUunk_20yM" />
+
+    <!-- Open Graph / Facebook / Telegram -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://joramessanger.vercel.app/" />
+    <meta property="og:site_name" content="Jora Messenger" />
+    <meta property="og:title" content="Jora Messenger — Tezkor va xavfsiz muloqot" />
+    <meta property="og:description" content="Shaxsiy va guruh suhbatlari, ovozli/videoqo'ng'iroqlar, kanallar — mobil va kompyuterda." />
+    <meta property="og:image" content="https://joramessanger.vercel.app/logo.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="uz_UZ" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="tr_TR" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="ko_KR" />
+    <meta property="og:locale:alternate" content="ja_JP" />
+
+    <!-- Twitter Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://joramessanger.vercel.app/" />
+    <meta name="twitter:title" content="Jora Messenger — Tezkor va xavfsiz muloqot" />
+    <meta name="twitter:description" content="Tezkor, xavfsiz va zamonaviy chat ilovasi." />
+    <meta name="twitter:image" content="https://joramessanger.vercel.app/logo.png" />
+
+    <!-- Tarjima va boshqa cheklovlar -->
+    <meta name="google" content="notranslate" />
+    <meta name="googlebot" content="notranslate" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <!-- Favicon va Manifest -->
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Performance Prefetch -->
+    <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
+    <link rel="dns-prefetch" href="%VITE_SUPABASE_URL%" />
+
+    <!-- PWA iOS Metalari -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Jora">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <!-- Schema.org 1: WebSite & Search Sitelinks -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Jora Messenger",
+      "alternateName": ["Jora", "JoraMessanger", "Jora Chat"],
+      "url": "https://joramessanger.vercel.app/"
+    }
+    </script>
+
+    <!-- Schema.org 2: Organization -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "Jora Messenger",
+      "url": "https://joramessanger.vercel.app/",
+      "logo": "https://joramessanger.vercel.app/logo.png"
+    }
+    </script>
+
+    <!-- Schema.org 3: WebApplication -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Jora Messenger",
+      "applicationCategory": "SocialNetworkingApplication",
+      "operatingSystem": "Web, iOS, Android",
+      "description": "Tezkor, xavfsiz va zamonaviy chat ilovasi — shaxsiy va guruh suhbatlari, ovozli/videoqo'ng'iroqlar, kanallar.",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    }
+    </script>
+
+    <!-- Tematik skript -->
+    <script>
+      (function() {
+        const savedTheme = localStorage.getItem('app_theme') || 'light';
+        const savedAccent = localStorage.getItem('app_accent_theme') || 'red';
+        if (savedTheme === 'dark') document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+        document.documentElement.setAttribute('data-theme', savedAccent);
+        localStorage.setItem('app_theme', savedTheme);
+        localStorage.setItem('app_accent_theme', savedAccent);
+
+        if (savedTheme === 'light') {
+          document.documentElement.classList.add('light-boot');
+        }
+      })();
+    </script>
+
+    <!-- Anti-Translate & Observer -->
+    <script>
+      (function() {
+        const killTranslateElements = () => {
+          const selectors = [
+            '#goog-gt-tt', '.goog-te-banner-frame', '.goog-te-menu-frame', 
+            'iframe.skiptranslate', 'goog-te-spinner-pos', '#google_translate_element'
+          ];
+          selectors.forEach(sel => {
+            document.querySelectorAll(sel).forEach(el => el.remove());
+          });
+          if (document.body) {
+            document.body.style.top = '0px';
+            document.body.style.position = 'static';
+          }
+        };
+
+        const observer = new MutationObserver((mutations) => {
+          for (let mutation of mutations) {
+            if (mutation.type === 'attributes') {
+              const target = mutation.target;
+              if (target.tagName === 'HTML' || target.tagName === 'BODY') {
+                if (target.getAttribute('class')?.includes('translated-ltr') || 
+                    target.getAttribute('class')?.includes('translated-rtl')) {
+                  target.className = target.className.replace(/translated-ltr|translated-rtl/g, '').trim();
+                }
+              }
+            }
+            if (mutation.type === 'childList') {
+              mutation.addedNodes.forEach(node => {
+                if (node.nodeType === 1) {
+                  if (node.tagName === 'FONT' && node.getAttribute('color')) {
+                    const text = node.textContent;
+                    node.replaceWith(document.createTextNode(text));
+                  }
+                  if (node.id === 'goog-gt-tt' || node.className?.includes?.('goog-te')) {
+                    node.remove();
+                  }
+                }
+              });
+            }
+          }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+          observer.observe(document.documentElement, {
+            attributes: true,
+            childList: true,
+            subtree: true,
+            attributeFilter: ['class', 'lang', 'style']
+          });
+          killTranslateElements();
+        });
+      })();
+    </script>
+
+    <!-- Module error catch -->
+    <script>
+      window.addEventListener('error', function(e) {
+        if (e.target.tagName === 'SCRIPT' || (e.message && e.message.includes('dynamically imported module'))) {
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+              for(let reg of regs) reg.unregister();
+              window.location.reload(true);
+            });
+          }
+        }
+      }, true);
+    </script>
+
+    <style>
+      #goog-gt-tt, 
+      .goog-te-banner-frame, 
+      .goog-te-menu-frame, 
+      .skiptranslate,
+      #google_translate_element,
+      .goog-text-highlight {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+
+      body {
+        top: 0px !important;
+        position: static !important;
+      }
+
+      font[color] {
+        color: inherit !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      #initial-splash {
+        position: fixed; inset: 0; z-index: 999999;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background: #000; gap: 18px;
+      }
+      #initial-splash .logo {
+        width: 84px; height: 84px; border-radius: 22px;
+        background: linear-gradient(135deg, #0a84ff, #5e5ce6);
+        display: flex; align-items: center; justify-content: center;
+        font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+        font-weight: 800; font-size: 38px; color: #fff;
+        box-shadow: 0 12px 40px rgba(10,132,255,0.35);
+        animation: splashPulse 1.6s ease-in-out infinite;
+      }
+      @keyframes splashPulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.06); }
+      }
+      html.light-boot #initial-splash { background: #ffffff; }
+    </style>
+  </head>
+
+  <body class="bg-white dark:bg-black text-black dark:text-white transition-colors duration-300 notranslate" translate="no">
+    <div id="root" class="w-full h-full relative notranslate" translate="no">
+      <div id="initial-splash"><img class="logo" src="/icon-192.png" alt="Jora Messenger Logo"></div>
+    </div>
+    <script>window.global = window;</script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

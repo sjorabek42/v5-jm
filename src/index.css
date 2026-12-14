@@ -1,0 +1,317 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   1. MAVZU (THEME) TIZIMI — accent rang o'zgaruvchilari
+   ==========================================================================
+   Butun ilova bo'ylab qattiq yozilgan ranglar shu o'zgaruvchilarga
+   almashtirilgan. Sozlamalar → Mavzu bo'limida foydalanuvchi shablonlardan
+   birini tanlaganda, shu o'zgaruvchilar <html data-theme="..."> orqali
+   almashtiriladi — butun ilova sahifani qayta yuklamasdan yangi rangga
+   o'tadi. --accent-rgb ("R,G,B" shaklida) rgba()/drop-shadow effektlarida
+   ishlatiladi (masalan, faol tab nurlanishi — BottomNav/SideRail). */
+:root {
+  --accent: #0a84ff;
+  --accent-light: #89CFF0;
+  --accent-rgb: 10, 132, 255;
+}
+html[data-theme="purple"]   { --accent: #8b5cf6; --accent-light: #c4b5fd; --accent-rgb: 139, 92, 246; }
+html[data-theme="green"]    { --accent: #10b981; --accent-light: #6ee7b7; --accent-rgb: 16, 185, 129; }
+html[data-theme="red"]      { --accent: #ef4444; --accent-light: #fca5a5; --accent-rgb: 239, 68, 68; }
+html[data-theme="orange"]   { --accent: #f97316; --accent-light: #fdba74; --accent-rgb: 249, 115, 22; }
+html[data-theme="pink"]     { --accent: #ec4899; --accent-light: #f9a8d4; --accent-rgb: 236, 72, 153; }
+html[data-theme="graphite"] { --accent: #64748b; --accent-light: #b8c2cf; --accent-rgb: 100, 116, 139; }
+
+/* Desktopda (lg+) master-detail panellar orasidagi ajratuvchi chiziq rangi —
+   liquid-glass estetikaga mos, juda yengil va shaffof. */
+:root {
+  --hairline-light: rgba(0, 0, 0, 0.08);
+  --hairline-dark: rgba(255, 255, 255, 0.08);
+}
+
+/* ==========================================================================
+   2. GLOBAL RESET — "native ilova" hissi
+   ==========================================================================
+   Eslatma: ilgari bu qoidalar 3 marta turli @layer base bloklarida
+   qaytarilgan (ba'zan bir-biriga zid touch-action qiymatlari bilan).
+   Endi bitta joyda, aniq niyat bilan yozilgan — natija bir xil, lekin
+   endi konfliktsiz va o'qish/qo'llab-quvvatlash oson. */
+@layer base {
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden; /* Ekranning o'zi umuman scroll bo'lmaydi — har bir panel o'z ichida scroll qiladi */
+    position: fixed;
+    overscroll-behavior: none; /* iOS bounce-effektini to'sadi */
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: none;
+    touch-action: pan-x pan-y; /* Zoom va g'alati qimirlashlarni to'sadi, lekin scroll ishlaydi */
+  }
+
+  body {
+    @apply antialiased text-[#1d1d1f] bg-[#f5f5f7];
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    background-color: #000000;
+    color: #ffffff;
+  }
+
+  /* index.css yoki App.css */
+.chat-wallpaper-bg {
+  background: var(--chat-wallpaper) !important;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+  * {
+    -webkit-tap-highlight-color: transparent !important;
+    -webkit-touch-callout: none !important;
+  }
+
+  /* UI elementlar tasodifan belgilanmasin (copy), lekin matn/inputlarda ruxsat beramiz */
+  *, ::before, ::after {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input, textarea, p, span, [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  input, textarea {
+    font-size: 17px !important; /* iOS avtomatik zoom qilmasligi uchun minimum 16-17px shart */
+  }
+
+  /* Fokusdagi ko'k ramkani butunlay yo'qotish (o'z fokus-uslubimiz bor) */
+  input:focus, button:focus, *:focus {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Avtotoldirishdagi sariq fonni yo'qotish */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #f5f5f7;
+    -webkit-box-shadow: 0 0 0px 1000px transparent inset;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  input:invalid {
+    box-shadow: none;
+  }
+}
+
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+.safe-area-inset {
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-top: env(safe-area-inset-top);
+}
+
+/* ==========================================================================
+   3. LIQUID GLASS TIZIMI (iOS 26 uslubi)
+   ==========================================================================
+   Ilovada uchta shaffoflik darajasi bor — har biri turli komponent uchun:
+     .glass-thin   — juda yengil, deyarli "suv kabi" (masalan: suzuvchi
+                     navigatsiya kapsulasi ustidagi refraktiv qatlamlar)
+     .glass        — standart panel/bar shaffofligi (header, input panel)
+     .glass-thick  — modal/sheet uchun eng qalin, eng ko'p to'yingan shisha
+   Qiymatlar oldingi .apple-glass/.ios-blur klasslaridan olingan — vizual
+   natija bir xil, faqat endi nomlangan va butun tizim bo'ylab qayta
+   ishlatish uchun tayyor (yangi qo'shilgan komponentlar ham shu
+   o'zgaruvchilardan foydalanadi, shu bilan hammasi bir xil "shisha"
+   tilida gaplashadi). */
+:root {
+  --glass-thin-bg: rgba(255, 255, 255, 0.06);
+  --glass-thin-border: rgba(255, 255, 255, 0.4);
+  --glass-bg: rgba(255, 255, 255, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.3);
+  --glass-thick-bg: rgba(255, 255, 255, 0.65);
+  --glass-thick-border: rgba(255, 255, 255, 0.3);
+}
+.dark {
+  --glass-thin-bg: rgba(8, 9, 15, 0.12);
+  --glass-thin-border: rgba(255, 255, 255, 0.1);
+  --glass-bg: rgba(28, 28, 30, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-thick-bg: rgba(28, 28, 30, 0.75);
+  --glass-thick-border: rgba(255, 255, 255, 0.1);
+}
+
+.glass-thin {
+  background: var(--glass-thin-bg);
+  backdrop-filter: blur(1px) saturate(50%);
+  -webkit-backdrop-filter: blur(1px) saturate(50%);
+  border: 1px solid var(--glass-thin-border);
+}
+
+.glass, .ios-blur {
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--glass-border);
+}
+
+.glass-thick, .apple-glass {
+  background: var(--glass-thick-bg);
+  backdrop-filter: blur(25px) saturate(190%);
+  -webkit-backdrop-filter: blur(25px) saturate(190%);
+  border: 1px solid var(--glass-thick-border);
+}
+
+/* ==========================================================================
+   iOS 27 LIQUID GLASS SYSTEM — Specular edge + refractive blur + spring
+   ========================================================================== */
+.glass-liquid {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.45));
+  backdrop-filter: blur(28px) saturate(195%);
+  -webkit-backdrop-filter: blur(28px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 8px 32px rgba(0, 0, 0, 0.08);
+}
+.dark .glass-liquid {
+  background: linear-gradient(145deg, rgba(36, 36, 40, 0.72), rgba(20, 20, 24, 0.55));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 36px rgba(0, 0, 0, 0.42);
+}
+
+.glass-liquid-thick {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.86), rgba(245, 245, 250, 0.72));
+  backdrop-filter: blur(36px) saturate(210%);
+  -webkit-backdrop-filter: blur(36px) saturate(210%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    0 20px 50px rgba(0, 0, 0, 0.16);
+}
+.dark .glass-liquid-thick {
+  background: linear-gradient(160deg, rgba(38, 38, 44, 0.85), rgba(18, 18, 22, 0.78));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.glass-liquid-card {
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.dark .glass-liquid-card {
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.glass-liquid-pill {
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 20px rgba(0, 0, 0, 0.15);
+}
+.dark .glass-liquid-pill {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+@layer components {
+  .apple-squircle {
+    border-radius: 44px; /* iOS burchagi */
+  }
+  @media (min-width: 768px) {
+    .apple-squircle {
+      border-radius: 32px; /* macOS/iPadOS burchagi */
+    }
+  }
+}
+
+/* Neytral "Oled Gray" foni */
+.neutral-bg {
+  background-color: #1c1c1e;
+}
+
+/* ==========================================================================
+   4. SCROLLBAR
+   ========================================================================== */
+::-webkit-scrollbar {
+  width: 0px;
+  height: 0px;
+  background: transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  overflow-y: scroll;
+  touch-action: pan-y;
+}
+
+/* Faqat .custom-scrollbar klassi berilgan joylarda (Chat list, Sidebar,
+   desktop panellar) minimalist scroll chiqadi */
+.custom-scrollbar {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+}
+.custom-scrollbar::-webkit-scrollbar { width: 3px; height: 3px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* ==========================================================================
+   5. ANIMATSIYALAR
+   ========================================================================== */
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(1.02); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes bounceSubtle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.animate-fade-in {
+  animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-bounce-subtle {
+  animation: bounceSubtle 3s ease-in-out infinite;
+}
+
+/* Press-feedback uchun umumiy, arzon (GPU-only) micro-interaction.
+   Framer Motion whileTap ishlatilmaydigan oddiy tugmalarda ham iOS-kabi
+   "bosilish" hissi bo'lishi uchun. */
+.press-scale {
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.press-scale:active {
+  transform: scale(0.96);
+}
+
+/* ==========================================================================
+   6. DESKTOP LAYOUT YORDAMCHILARI (lg: 1024px+)
+   ========================================================================== */
+.desktop-pane-border {
+  border-color: var(--hairline-light);
+}
+.dark .desktop-pane-border {
+  border-color: var(--hairline-dark);
+}

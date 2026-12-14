@@ -1,0 +1,8 @@
+project_id = "dswpheeugtozosdaguym"
+
+# getstream-token funksiyasi standart (va tavsiya etiladigan) xavfsizlik
+# sozlamasini ishlatadi: har bir so'rov haqiqiy Supabase foydalanuvchi
+# JWT'sini talab qiladi (verify_jwt = true — bu standart, shuning uchun
+# pastda alohida yozilmagan ham bo'lardi, lekin aniqlik uchun ko'rsatilgan).
+[functions.getstream-token]
+verify_jwt = true

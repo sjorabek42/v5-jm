@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MUHIM: quyidagi "https://REPLACE-WITH-YOUR-DOMAIN.example" o'rniga
+  ilovangiz haqiqiy production domenini qo'ying (masalan
+  https://jora.uz). Noto'g'ri/mavjud bo'lmagan domen bilan sitemap
+  Google Search Console'da qabul qilinmaydi.
+
+  Ilova asosan avtorizatsiyadan keyingi (login talab qiladigan) sahifalardan
+  iborat bo'lgani uchun sitemap atayin qisqa — faqat haqiqatda ommaviy
+  (indekslash mantiqiy) sahifalar kiritilgan.
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://joramessanger.vercel.app/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://joramessanger.vercel.app/login</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://joramessanger.vercel.app/signup</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.8</priority>
+  </url>
+</urlset>
