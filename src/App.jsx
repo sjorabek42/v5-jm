@@ -31,6 +31,7 @@ const UserProfilePage = lazy(() => import('./pages/UserProfilePage'));
 const PublicUsernamePage = lazy(() => import('./pages/PublicUsernamePage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const GlobalCallLayer = lazy(() => import('./components/call/GlobalCallLayer'));
+const GlobalMediaBar = lazy(() => import('./components/audio/GlobalMediaBar'));
 const ChatPage = lazy(() => import('./pages/ChatPage'));
 
 const AppLockWrapper = ({ children }) => {
@@ -265,6 +266,9 @@ const AppLockWrapper = ({ children }) => {
       <div className={`w-full h-full flex flex-col ${shouldShowLock ? 'pointer-events-none' : ''}`}>
         <Suspense fallback={children}>
           <GlobalCallLayer>{children}</GlobalCallLayer>
+        </Suspense>
+        <Suspense fallback={null}>
+          <GlobalMediaBar />
         </Suspense>
 
         <ShareTargetModal

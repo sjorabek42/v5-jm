@@ -44,7 +44,7 @@ export const TRANSLATIONS = {
 
     // Common Actions
     'common.cancel': 'Bekor qilish',
-    'common.confirm': 'Tasdiqlash',
+    'common.confirm': 'Tahrirlash',
     'common.save': 'Saqlash',
     'common.delete': "O'chirish",
     'common.send': 'Yuborish',

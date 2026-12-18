@@ -2,15 +2,79 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { m, AnimatePresence } from 'framer-motion';
 import { Search, X, Smile, Image as ImageIcon, Film, Loader2 } from 'lucide-react';
 
-// Giphy Public Beta API key
-const GIPHY_API_KEY = 'WhTFj48ODFBbfixMj94ZjIbaM1mzZapX';
+// Tenor (O'zbekistonda bloklanmagan, bepul). Xohlasangiz .env ga VITE_TENOR_API_KEY qo'shishingiz mumkin.
+const TENOR_V2_KEY = import.meta.env.VITE_TENOR_API_KEY || '';
+const TENOR_V1_KEY = 'LIVDSRZULELA';
+
+const FALLBACK_GIFS = [
+  'https://media.tenor.com/images/0e6b4f3a1b8e2f6f2e9c7a4d1e2b3c4d/tenor.gif',
+  'https://media.tenor.com/x8v1oNUOmg4AAAAd/rickroll-roll.gif',
+  'https://media.tenor.com/6d0d5a4b5d1e8c4f9b7d6a5c/tenor.gif',
+];
 
 const EMOJI_CATEGORIES = [
-  { id: 'smileys', title: '😀 Kulgu', emojis: ['😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '😇', '🙂', '🙃', '😉', '😌', '😍', '🥰', '😘', '😗', '😙', '😚', '😋', '😛', '😝', '😜', '🤪', '🤨', '🧐', '🤓', '😎', '🤩', '🥳'] },
-  { id: 'gestures', title: "👍 Qo'llar", emojis: ['👋', '🤚', '🖐', '✋', '🖖', '👌', '🤌', '🤏', '✌️', '🤞', '🤟', '🤘', '🤙', '👈', '👉', '👆', '🖕', '👇', '☝️', '👍', '👎', '✊', '👊', '🤛', '🤜', '👏', '🙌', '👐', '🤲', '🤝', '🙏'] },
-  { id: 'hearts', title: '❤️ Yuraklar', emojis: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝', '💟', '🔥', '💥', '✨', '🌟', '💫', '🎉', '🎊'] },
-  { id: 'animals', title: '🐱 Hayvonlar', emojis: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐻‍❄️', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🙈', '🙉', '🙊', '🐒', '🐔', '🐧', '🐦', '🐤', '🐣', '🐥', '🦆', '🦅', '🦉', '🦇', '🐺'] },
-  { id: 'food', title: '🍕 Taomlar', emojis: ['🍏', '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐', '🍈', '🍒', '🍑', '🥭', '🍍', '🥥', '🥝', '🍅', '🍆', '🥑', '🥦', '🥬', '🥒', '🌽', '🥕', '🧄', '🧅', '🥔', '🍠', '🥐', '🥯', '🍞', '🥖', '🥨', '🧀', '🥚', '🍳', '🧈', '🥞', '🧇', '🥓', '🥩', '🍗', '🍖', '🦴', '🌭', '🍔', '🍟', '🍕'] },
+  {
+    id: 'smileys',
+    title: '😀 Kulgu va hislar',
+    emojis: [
+      '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '🥹', '☺️', '😊', '😇',
+      '🙂', '🙃', '😉', '😌', '😍', '🥰', '😘', '😗', '😙', '😚', '😋', '😛',
+      '😝', '😜', '🤪', '🤨', '🧐', '🤓', '😎', '🥸', '🤩', '🥳', '😏', '😒',
+      '😞', '😔', '😟', '😕', '🙁', '☹️', '😣', '😖', '😫', '😩', '🥺', '😢',
+      '😭', '😤', '😠', '😡', '🤬', '🤯', '😳', '🥵', '🥶', '😱', '😨', '😰',
+      '😥', '😓', '🤗', '🤔', '🫣', '🤭', '🤫', '🤥', '😶', '😐', '😑', '🫡',
+    ],
+  },
+  {
+    id: 'gestures',
+    title: "👍 Qo'llar va ishoralar",
+    emojis: [
+      '👋', '🤚', '🖐', '✋', '🖖', '🫱', '🫲', '🫳', '🫴', '👌', '🤌', '🤏',
+      '✌️', '🤞', '🫰', '🤟', '🤘', '🤙', '👈', '👉', '👆', '🖕', '👇', '☝️',
+      '🫵', '👍', '👎', '✊', '👊', '🤛', '🤜', '👏', '🙌', '🫶', '👐', '🤲',
+      '🤝', '🙏', '✍️', '💅', '🤳', '💪', '🦾', '🦵', '🦶', '👂', '👀', '🧠',
+    ],
+  },
+  {
+    id: 'hearts',
+    title: '❤️ Yuraklar va bayram',
+    emojis: [
+      '❤️', '🩷', '🧡', '💛', '💚', '💙', '🩵', '💜', '🖤', '🩶', '🤍', '🤎',
+      '💔', '❤️‍🔥', '❤️‍🩹', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝', '💟',
+      '🔥', '💥', '✨', '🌟', '💫', '⚡', '💯', '🎉', '🎊', '🎈', '🎂', '🎁',
+      '🏆', '🥇', '🥈', '🥉', '🎯', '🚀', '💎', '👑',
+    ],
+  },
+  {
+    id: 'animals',
+    title: '🐱 Hayvonlar va tabiat',
+    emojis: [
+      '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐻‍❄️', '🐨', '🐯', '🦁',
+      '🐮', '🐷', '🐸', '🐵', '🙈', '🙉', '🙊', '🐒', '🐔', '🐧', '🐦', '🐤',
+      '🐣', '🐥', '🦆', '🦅', '🦉', '🦇', '🐺', '🐗', '🐴', '🦄', '🐝', '🦋',
+      '🌸', '🌺', '🌻', '🌹', '🌷', '🌿', '🍀', '🌈', '☀️', '🌙', '⭐', '❄️',
+    ],
+  },
+  {
+    id: 'food',
+    title: '🍕 Taomlar va ichimliklar',
+    emojis: [
+      '🍏', '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐', '🍈', '🍒',
+      '🍑', '🥭', '🍍', '🥥', '🥝', '🍅', '🥑', '🥦', '🥒', '🌽', '🥕', '🥔',
+      '🥐', '🥯', '🍞', '🥖', '🧀', '🥚', '🍳', '🥞', '🧇', '🥩', '🍗', '🌭',
+      '🍔', '🍟', '🍕', '🌮', '🌯', '🍜', '🍝', '🍣', '🍦', '🍩', '🍪', '☕',
+    ],
+  },
+  {
+    id: 'activity',
+    title: '⚽ Sport va texnika',
+    emojis: [
+      '⚽', '🏀', '🏈', '⚾', '🎾', '🏐', '🎱', '🏓', '🏸', '🥊', '🎮', '🕹️',
+      '🎲', '♟️', '🎭', '🎨', '🎬', '🎤', '🎧', '🎼', '🎹', '🎸', '📱', '💻',
+      '⌨️', '🖥️', '📷', '📹', '🎥', '📺', '📻', '⏰', '💡', '🔋', '🔌', '🚗',
+      '🚕', '🏎️', '✈️', '🛸', '⛵', '🏠', '🏢', '🕌',
+    ],
+  },
 ];
 
 const STICKER_PACKS = [
@@ -23,8 +87,10 @@ const STICKER_PACKS = [
       'https://cdn-icons-png.flaticon.com/512/4712/4712035.png',
       'https://cdn-icons-png.flaticon.com/512/4712/4712038.png',
       'https://cdn-icons-png.flaticon.com/512/4712/4712044.png',
-      'https://cdn-icons-png.flaticon.com/512/4712/4712051.png'
-    ]
+      'https://cdn-icons-png.flaticon.com/512/4712/4712051.png',
+      'https://cdn-icons-png.flaticon.com/512/4712/4712062.png',
+      'https://cdn-icons-png.flaticon.com/512/4712/4712074.png',
+    ],
   },
   {
     id: 'pack_2',
@@ -34,9 +100,40 @@ const STICKER_PACKS = [
       'https://cdn-icons-png.flaticon.com/512/616/616438.png',
       'https://cdn-icons-png.flaticon.com/512/616/616440.png',
       'https://cdn-icons-png.flaticon.com/512/616/616450.png',
-      'https://cdn-icons-png.flaticon.com/512/616/616467.png'
-    ]
-  }
+      'https://cdn-icons-png.flaticon.com/512/616/616467.png',
+      'https://cdn-icons-png.flaticon.com/512/616/616408.png',
+      'https://cdn-icons-png.flaticon.com/512/616/616412.png',
+      'https://cdn-icons-png.flaticon.com/512/616/616554.png',
+    ],
+  },
+  {
+    id: 'pack_3',
+    name: 'Emojis 3D',
+    stickers: [
+      'https://cdn-icons-png.flaticon.com/512/742/742751.png',
+      'https://cdn-icons-png.flaticon.com/512/742/742752.png',
+      'https://cdn-icons-png.flaticon.com/512/742/742760.png',
+      'https://cdn-icons-png.flaticon.com/512/742/742920.png',
+      'https://cdn-icons-png.flaticon.com/512/742/742774.png',
+      'https://cdn-icons-png.flaticon.com/512/742/742745.png',
+      'https://cdn-icons-png.flaticon.com/512/742/742758.png',
+      'https://cdn-icons-png.flaticon.com/512/742/742822.png',
+    ],
+  },
+  {
+    id: 'pack_4',
+    name: 'Party & Love',
+    stickers: [
+      'https://cdn-icons-png.flaticon.com/512/3159/3159066.png',
+      'https://cdn-icons-png.flaticon.com/512/833/833472.png',
+      'https://cdn-icons-png.flaticon.com/512/2583/2583344.png',
+      'https://cdn-icons-png.flaticon.com/512/1029/1029183.png',
+      'https://cdn-icons-png.flaticon.com/512/4213/4213652.png',
+      'https://cdn-icons-png.flaticon.com/512/4213/4213732.png',
+      'https://cdn-icons-png.flaticon.com/512/1161/1161388.png',
+      'https://cdn-icons-png.flaticon.com/512/744/744922.png',
+    ],
+  },
 ];
 
 const TABS = [
@@ -51,21 +148,34 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
   const [gifs, setGifs] = useState([]);
   const [loadingGifs, setLoadingGifs] = useState(false);
 
-  // Giphy API-dan GIF yuklash va Qidiruv
+  // Tenor API (O'zbekistonda ishlaydi) orqali GIF yuklash
   const fetchGifs = useCallback(async (query = '') => {
     setLoadingGifs(true);
     try {
-      const endpoint = query.trim()
-        ? `https://api.giphy.com/v1/gifs/search?api_key=${GIPHY_API_KEY}&q=${encodeURIComponent(query)}&limit=24&rating=g`
-        : `https://api.giphy.com/v1/gifs/trending?api_key=${GIPHY_API_KEY}&limit=24&rating=g`;
-
-      const res = await fetch(endpoint);
-      const data = await res.json();
-      if (data && data.data) {
-        setGifs(data.data.map((item) => item.images.fixed_height.url));
+      let urls = [];
+      if (TENOR_V2_KEY) {
+        const endpoint = query.trim()
+          ? `https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(query)}&key=${TENOR_V2_KEY}&limit=24&media_filter=tinygif,gif`
+          : `https://tenor.googleapis.com/v2/featured?key=${TENOR_V2_KEY}&limit=24&media_filter=tinygif,gif`;
+        const res = await fetch(endpoint);
+        const data = await res.json();
+        urls = (data?.results || [])
+          .map((item) => item.media_formats?.tinygif?.url || item.media_formats?.gif?.url)
+          .filter(Boolean);
+      } else {
+        const endpoint = query.trim()
+          ? `https://g.tenor.com/v1/search?q=${encodeURIComponent(query)}&key=${TENOR_V1_KEY}&limit=24&media_filter=minimal`
+          : `https://g.tenor.com/v1/trending?key=${TENOR_V1_KEY}&limit=24&media_filter=minimal`;
+        const res = await fetch(endpoint);
+        const data = await res.json();
+        urls = (data?.results || [])
+          .map((item) => item.media?.[0]?.tinygif?.url || item.media?.[0]?.gif?.url)
+          .filter(Boolean);
       }
+      setGifs(urls.length > 0 ? urls : FALLBACK_GIFS);
     } catch (err) {
       console.error('GIF yuklashda xatolik:', err);
+      setGifs(FALLBACK_GIFS);
     } finally {
       setLoadingGifs(false);
     }
@@ -75,7 +185,7 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
     if (activeTab === 'gif' && isOpen) {
       const timer = setTimeout(() => {
         fetchGifs(search);
-      }, 300);
+      }, 280);
       return () => clearTimeout(timer);
     }
   }, [activeTab, search, isOpen, fetchGifs]);
@@ -89,15 +199,12 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: '100%', opacity: 0 }}
         transition={{ type: 'spring', damping: 28, stiffness: 340 }}
-        className="fixed bottom-0 left-0 right-0 z-[100] h-[360px] sm:h-[390px] bg-white/80 dark:bg-[#121216]/85 backdrop-blur-2xl border-t border-white/40 dark:border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.12)] dark:shadow-[0_-10px_40px_rgba(0,0,0,0.6)] rounded-t-[28px] overflow-hidden flex flex-col"
+        className="fixed bottom-0 left-0 right-0 z-[100] h-[360px] sm:h-[390px] bg-white/85 dark:bg-[#121216]/90 backdrop-blur-2xl border-t border-white/40 dark:border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.12)] dark:shadow-[0_-10px_40px_rgba(0,0,0,0.6)] rounded-t-[28px] overflow-hidden flex flex-col"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 8px)' }}
       >
-        {/* iOS Drag Handle */}
         <div className="w-10 h-1 bg-neutral-300/80 dark:bg-white/20 rounded-full mx-auto mt-2.5 mb-1" />
 
-        {/* Yuqori Tab va Yopish Tugmasi (iOS Glass Control) */}
         <div className="flex items-center justify-between px-3.5 py-1.5 gap-2 border-b border-neutral-200/50 dark:border-white/5">
-          {/* Segmented Control Bar */}
           <div className="flex items-center gap-1 bg-neutral-200/50 dark:bg-white/[0.06] p-1 rounded-2xl border border-white/20 dark:border-white/5 backdrop-blur-md flex-1 max-w-xs">
             {TABS.map(({ id, label, Icon }) => {
               const isActive = activeTab === id;
@@ -114,7 +221,6 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
                   <Icon size={15} strokeWidth={isActive ? 2.3 : 1.8} />
                   <span>{label}</span>
 
-                  {/* Silliq suriluvchi aktiv shisha fon (iOS Pill) */}
                   {isActive && (
                     <m.div
                       layoutId="activePickerTab"
@@ -127,7 +233,6 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
             })}
           </div>
 
-          {/* iOS Style Glass Close Button */}
           <button
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-neutral-200/50 dark:bg-white/10 backdrop-blur-md border border-white/20 dark:border-white/10 flex items-center justify-center text-neutral-500 dark:text-white/70 hover:text-neutral-900 dark:hover:text-white transition-all active:scale-90"
@@ -136,7 +241,6 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
           </button>
         </div>
 
-        {/* Liquid Glass Qidiruv Paneli */}
         <div className="px-3.5 py-2 border-b border-neutral-200/40 dark:border-white/5 bg-neutral-50/30 dark:bg-transparent">
           <div className="flex items-center gap-2 bg-neutral-200/40 dark:bg-white/[0.06] border border-neutral-300/40 dark:border-white/10 backdrop-blur-md rounded-2xl px-3 h-9 focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/20 transition-all duration-200">
             <Search size={14} className="text-neutral-400 dark:text-white/40 shrink-0" />
@@ -148,7 +252,7 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
                   ? 'Emojilarni qidirish...'
                   : activeTab === 'sticker'
                   ? 'Stikerlarni qidirish...'
-                  : 'GIF qidirish (Giphy)...'
+                  : 'GIF qidirish (Tenor)...'
               }
               className="flex-1 bg-transparent text-xs text-neutral-900 dark:text-white outline-none placeholder:text-neutral-400 dark:placeholder:text-white/30"
             />
@@ -163,9 +267,7 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
           </div>
         </div>
 
-        {/* Asosiy Kontent Bo'limi */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-3.5 space-y-4">
-          {/* EMOJILAR */}
           {activeTab === 'emoji' && (
             <div className="space-y-4">
               {EMOJI_CATEGORIES.map((cat) => {
@@ -176,7 +278,7 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
                     <p className="text-[11px] font-bold text-neutral-400 dark:text-white/40 mb-2 uppercase tracking-widest px-1">
                       {cat.title}
                     </p>
-                    <div className="grid grid-cols-8 sm:grid-cols-9 gap-1 sm:gap-1.5">
+                    <div className="grid grid-cols-8 sm:grid-cols-10 gap-1 sm:gap-1.5">
                       {filtered.map((emoji, idx) => (
                         <button
                           key={idx}
@@ -193,10 +295,11 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
             </div>
           )}
 
-          {/* STIKERLAR */}
           {activeTab === 'sticker' && (
             <div className="space-y-4">
-              {STICKER_PACKS.map((pack) => (
+              {STICKER_PACKS.filter(
+                (p) => !search || p.name.toLowerCase().includes(search.toLowerCase())
+              ).map((pack) => (
                 <div key={pack.id}>
                   <p className="text-[11px] font-bold text-neutral-400 dark:text-white/40 mb-2.5 uppercase tracking-widest px-1">
                     {pack.name}
@@ -211,6 +314,7 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
                         <img
                           src={st}
                           alt="sticker"
+                          loading="lazy"
                           className="w-16 h-16 object-contain group-hover:scale-110 transition-transform duration-200"
                         />
                       </button>
@@ -221,7 +325,6 @@ const EmojiStickerPicker = ({ isOpen, onClose, onSelectEmoji, onSelectSticker, o
             </div>
           )}
 
-          {/* GIF'LAR (Giphy API) */}
           {activeTab === 'gif' && (
             <div>
               {loadingGifs ? (

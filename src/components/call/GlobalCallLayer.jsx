@@ -3,6 +3,8 @@ import { useSelector } from 'react-redux';
 import {
   StreamVideo,
   StreamCall,
+  ParticipantsAudio,
+  useCallStateHooks,
   useCalls,
   useStreamVideoClient as useSdkClient,
   CallingState,
@@ -329,9 +331,159 @@ const CallContextBridge = ({ children }) => {
     setPendingCall(null);
   }, [pendingCall]);
 
+  const startGroupCall = useCallback(
+    async ({ groupId, groupName, groupAvatar, video = false, streamCallId: existingStreamCallId } = {}) => {
+      const currentUserIdStr = currentUser?.id ? String(currentUser.id) : null;
+      if (!client || !currentUserIdStr || !groupId) {
+        showToast(t('call.connecting'), 'info');
+        return;
+      }
+
+      const fullName =
+        [currentUser.first_name, currentUser.last_name].filter(Boolean).join(' ').trim() ||
+        currentUser.username ||
+        'Foydalanuvchi';
+
+      // DARHOL "Ulanilmoqda..." modalini ochamiz
+      setPendingCall({
+        callId: existingStreamCallId || groupId,
+        targetUserId: groupId,
+        targetName: groupName || 'Guruh',
+        targetAvatar: groupAvatar || null,
+        isVideo: video,
+        isOffline: typeof navigator !== 'undefined' && !navigator.onLine,
+      });
+
+      try {
+        if (!client.user) {
+          const { fetchStreamToken } = await import('../../lib/getStream');
+          const tokenData = await fetchStreamToken();
+          if (!tokenData?.token) throw new Error('Token error');
+          await client.connectUser(
+            {
+              id: currentUserIdStr,
+              name: fullName,
+              image: currentUser.avatar_url || undefined,
+            },
+            tokenData.token
+          );
+        }
+
+        let targetStreamCallId = existingStreamCallId;
+        let isNewCall = false;
+        let resolvedVideo = video;
+
+        if (!targetStreamCallId) {
+          const { data: activeRow } = await supabase
+            .from('group_calls')
+            .select('id, stream_call_id, is_video')
+            .eq('group_id', groupId)
+            .eq('status', 'active')
+            .maybeSingle();
+
+          if (activeRow?.stream_call_id) {
+            targetStreamCallId = activeRow.stream_call_id;
+            resolvedVideo = activeRow.is_video;
+          } else {
+            targetStreamCallId = `group_${groupId}_${Date.now()}`;
+            const { error: insertErr } = await supabase.from('group_calls').insert({
+              group_id: groupId,
+              stream_call_id: targetStreamCallId,
+              started_by: currentUser.id,
+              is_video: video,
+              status: 'active',
+            });
+            if (insertErr) throw insertErr;
+            isNewCall = true;
+          }
+        }
+
+        const call = client.call('default', targetStreamCallId);
+        await call.join({
+          create: true,
+          data: {
+            custom: {
+              isVideo: resolvedVideo,
+              isGroupCall: true,
+              groupId,
+              groupName: groupName || 'Guruh',
+              groupAvatar: groupAvatar || null,
+            },
+          },
+        });
+
+        await call.microphone.enable().catch(() => {});
+        if (resolvedVideo) {
+          await call.camera.enable().catch(() => {});
+        }
+
+        if (isNewCall) {
+          await supabase.from('messages').insert({
+            group_id: groupId,
+            user_id: currentUser.id,
+            sender_id: currentUser.id,
+            content: `${fullName} ${resolvedVideo ? 'video chat' : 'ovozli chat'} boshladi`,
+            type: 'system',
+            message_type: 'system',
+          });
+        }
+      } catch (err) {
+        console.error('Guruh chatini boshlashda xatolik:', err);
+        showToast(err?.message || t('common.error'), 'error');
+      } finally {
+        setPendingCall((prev) => (prev?.targetUserId === groupId ? null : prev));
+      }
+    },
+    [client, currentUser, t]
+  );
+
+  const endGroupCall = useCallback(
+    async ({ groupId, isVideo = false, call } = {}) => {
+      if (!groupId || !currentUser?.id) return;
+      const fullName =
+        [currentUser.first_name, currentUser.last_name].filter(Boolean).join(' ').trim() ||
+        currentUser.username ||
+        'Foydalanuvchi';
+
+      // DARHOL "Ulanilmoqda..." modalini ochamiz
+      setPendingCall({
+        callId: existingStreamCallId || groupId,
+        targetUserId: groupId,
+        targetName: groupName || 'Guruh',
+        targetAvatar: groupAvatar || null,
+        isVideo: video,
+        isOffline: typeof navigator !== 'undefined' && !navigator.onLine,
+      });
+
+      try {
+        await supabase
+          .from('group_calls')
+          .update({ status: 'ended', ended_at: new Date().toISOString() })
+          .eq('group_id', groupId)
+          .eq('status', 'active');
+
+        await supabase.from('messages').insert({
+          group_id: groupId,
+          user_id: currentUser.id,
+          sender_id: currentUser.id,
+          content: `${fullName} ${isVideo ? 'video chatni' : 'ovozli chatni'} tugatdi`,
+          type: 'system',
+          message_type: 'system',
+        });
+
+        if (call) {
+          await call.endCall().catch(() => call.leave().catch(() => {}));
+        }
+      } catch (err) {
+        console.error('Guruh chatini tugatishda xatolik:', err);
+      }
+    },
+    [currentUser]
+  );
+
   const value = useMemo(
-    () => ({ startCall, hasActiveCall, isReady: !!client }),
-    [startCall, hasActiveCall, client]
+    () => ({ startCall, startGroupCall, endGroupCall, hasActiveCall, isReady: !!client }),
+    [startCall, startGroupCall, endGroupCall, hasActiveCall, client]
   );
 
   return (
@@ -340,6 +492,13 @@ const CallContextBridge = ({ children }) => {
       <CallOrchestrator pendingCall={pendingCall} onCancelPending={handleCancelPending} />
     </CallContext.Provider>
   );
+};
+
+const CallAudioRenderer = () => {
+  const { useRemoteParticipants } = useCallStateHooks();
+  const remoteParticipants = useRemoteParticipants();
+  if (!Array.isArray(remoteParticipants) || remoteParticipants.length === 0) return null;
+  return <ParticipantsAudio participants={remoteParticipants} />;
 };
 
 const CallOrchestrator = ({ pendingCall, onCancelPending }) => {
@@ -457,6 +616,7 @@ const CallOrchestrator = ({ pendingCall, onCancelPending }) => {
   if (activeCall) {
     return (
       <StreamCall call={activeCall}>
+        <CallAudioRenderer />
         {isMinimized ? (
           <CallBar onExpand={() => setIsMinimized(false)} />
         ) : (

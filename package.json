@@ -13,6 +13,7 @@
     "@stream-io/video-react-sdk": "^1.40.2",
     "@supabase/supabase-js": "^2.112.2",
     "@tanstack/react-virtual": "^3.14.9",
+    "@zip.js/zip.js": "^2.27.0",
     "date-fns": "^4.4.0",
     "framer-motion": "^10.18.0",
     "lucide-react": "^1.30.0",

@@ -1,10 +1,15 @@
-import React, { useState } from 'react';
-import { Maximize2 } from 'lucide-react';
+import { useState, memo } from 'react';
+import { useSelector } from 'react-redux';
+import { Maximize2, ImageOff } from 'lucide-react';
 import BaseBubble from './BaseBubble';
+import { FormattedRichText } from './TextBubble';
 import MediaViewerModal from '../../ui/MediaViewerModal';
+import { selectUser } from '../../../redux/authSlice';
 
 const ImageBubble = (props) => {
-  const { message, groupSettings } = props;
+  const { message, groupSettings, onMentionClick, onHashtagClick } = props;
+  const currentUser = useSelector(selectUser);
+  const isMe = message?.user_id === currentUser?.id;
   const [showViewer, setShowViewer] = useState(false);
   const [imgError, setImgError] = useState(false);
 
@@ -14,31 +19,51 @@ const ImageBubble = (props) => {
     <>
       <BaseBubble {...props}>
         <div
-          className="relative flex flex-col cursor-pointer group rounded-xl overflow-hidden select-none"
-          onClick={() => setShowViewer(true)}
+          className="relative flex flex-col w-[min(80vw,350px)] sm:w-[370px] lg:w-[410px] max-w-full min-w-0 cursor-pointer group select-none"
+          onClick={() => !imgError && setShowViewer(true)}
           onContextMenu={(e) => e.preventDefault()}
         >
-          <div className="relative flex items-center justify-center bg-neutral-200 dark:bg-black/10 min-h-[150px] max-h-[300px] transition-colors duration-300">
+          {/* Rasm konteyneri */}
+          <div className="relative flex items-center justify-center w-full min-h-[160px] max-h-[420px] sm:max-h-[480px] rounded-[15px] overflow-hidden bg-black/5 dark:bg-white/5 border border-black/8 dark:border-white/10">
             {imgError ? (
-              <div className="w-[240px] h-[180px] flex items-center justify-center text-neutral-400 dark:text-white/30 text-[12px]">Rasm yuklanmadi</div>
+              <div className="w-full h-[180px] flex flex-col items-center justify-center gap-1.5 text-neutral-500 dark:text-white/45">
+                <ImageOff size={22} className="opacity-70" />
+                <span className="text-[12px] font-medium">Rasm yuklanmadi</span>
+              </div>
             ) : (
-              <img
-                src={message.file_url}
-                alt="Chat image"
-                className="max-w-[280px] sm:max-w-[320px] w-auto h-auto object-cover pointer-events-none"
-                loading="lazy"
-                draggable="false"
-                onError={() => setImgError(true)}
-              />
+              <>
+                <img
+                  src={message.file_url}
+                  alt={message.content || 'Chat image'}
+                  className="w-full h-auto max-h-[420px] sm:max-h-[480px] object-cover block pointer-events-none transition-transform duration-300 group-hover:scale-[1.02]"
+                  loading="lazy"
+                  draggable="false"
+                  onError={() => setImgError(true)}
+                />
+                {/* Hover paytida Liquid Glass ko'rish kapsulasi */}
+                <div className="absolute inset-0 bg-black/15 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
+                  <div className="w-11 h-11 rounded-full bg-black/35 backdrop-blur-md border border-white/25 flex items-center justify-center text-white shadow-lg">
+                    <Maximize2 size={20} strokeWidth={2.2} />
+                  </div>
+                </div>
+              </>
             )}
-            <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-              <Maximize2 className="text-white" size={32} />
-            </div>
           </div>
 
+          {/* Caption (izoh) — Telegram uslubida chiroyli va to'liq rich text */}
           {message.content && (
-            <div className="px-3 py-2 text-[15px] text-neutral-900 dark:text-white/90 break-words bg-neutral-100 dark:bg-[#1c1c1e] transition-colors duration-300">
-              {message.content}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`lg-msg-text pt-2.5 px-1 text-[length:var(--msg-font-size)] leading-[1.5] font-normal min-w-0 max-w-full cursor-text select-text ${
+                isMe ? 'text-white/95' : 'text-neutral-900 dark:text-white/95'
+              }`}
+            >
+              <FormattedRichText
+                text={message.content}
+                onMentionClick={onMentionClick}
+                onHashtagClick={onHashtagClick}
+                isOwn={isMe}
+              />
             </div>
           )}
         </div>
@@ -58,4 +83,4 @@ const ImageBubble = (props) => {
   );
 };
 
-export default ImageBubble;
+export default memo(ImageBubble);

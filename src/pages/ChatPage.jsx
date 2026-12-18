@@ -17,6 +17,7 @@ import { setShouldScrollToBottom } from '../redux/chatSlice';
 import { clearGroupUnread } from '../redux/groupSlice';
 import { playReceiveSound, triggerHaptic, showToast } from '../utils/notificationManager';
 import { scrollToMessageById } from '../utils/scrollToMessage';
+import { applyLiquidGlass } from '../utils/liquidGlass';
 
 import ChatHeader from '../components/chat/ChatHeader';
 import MessageList from '../components/chat/MessageList';
@@ -29,6 +30,138 @@ const VideoNoteModal = lazy(() => import('../components/ui/VideoNoteModal'));
 
 // Tezkor kesh: chatlar orasida o'tganda qayta yuklashsiz darhol ochish uchun
 const groupMemoryCache = new Map();
+
+// Crystal-clear Liquid Glass konfiguratsiyalari (blur: 0 — xabarlar aniq sinib ko'rinadi)
+const CHAT_INPUT_GLASS_CONFIG = {
+  glassThickness: 84,
+  bezelWidth: 26,
+  ior: 1.58,
+  scaleRatio: 1.24,
+  blur: 0,
+  saturate: 1.4,
+  chromatic: true,
+  dispersion: 0.16,
+  specularOpacity: 0.9,
+  balancedSpecular: false,
+};
+
+const BIRTHDAY_GLASS_CONFIG = {
+  glassThickness: 64,
+  bezelWidth: 18,
+  ior: 1.58,
+  scaleRatio: 1.22,
+  blur: 0,
+  saturate: 1.44,
+  chromatic: true,
+  dispersion: 0.16,
+  specularOpacity: 0.9,
+  balancedSpecular: false,
+};
+
+const TYPING_GLASS_CONFIG = {
+  glassThickness: 56,
+  bezelWidth: 16,
+  ior: 1.62,
+  scaleRatio: 1.26,
+  blur: 0,
+  saturate: 1.45,
+  chromatic: true,
+  dispersion: 0.18,
+  specularOpacity: 0.94,
+  balancedSpecular: true,
+};
+
+// Qayta ishlatiluvchi overflow'siz Liquid Glass wrapper
+const LiquidChatSurface = ({
+  as: Component = 'div',
+  config = CHAT_INPUT_GLASS_CONFIG,
+  radius = 28,
+  variant = 'default',
+  className = '',
+  onPointerEnter,
+  onPointerMove,
+  onPointerLeave,
+  children,
+  ...props
+}) => {
+  const hostRef = useRef(null);
+  const glowRef = useRef(null);
+  const rectRef = useRef({ left: 0, top: 0, scaleX: 1, scaleY: 1 });
+  const rafRef = useRef(null);
+  const ptRef = useRef(null);
+
+  useEffect(() => {
+    const inst = applyLiquidGlass(hostRef.current, config);
+    return () => {
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      inst?.destroy();
+    };
+  }, [config]);
+
+  const handlePointerEnter = useCallback((e) => {
+    onPointerEnter?.(e);
+    const el = hostRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    rectRef.current = {
+      left: rect.left,
+      top: rect.top,
+      scaleX: rect.width > 0 ? el.clientWidth / rect.width : 1,
+      scaleY: rect.height > 0 ? el.clientHeight / rect.height : 1,
+    };
+  }, [onPointerEnter]);
+
+  const handlePointerMove = useCallback((e) => {
+    onPointerMove?.(e);
+    ptRef.current = { x: e.clientX, y: e.clientY };
+    if (!rafRef.current) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        const pt = ptRef.current;
+        const glow = glowRef.current;
+        if (!pt || !glow) return;
+        const { left, top, scaleX, scaleY } = rectRef.current;
+        const lx = (pt.x - left) * scaleX;
+        const ly = (pt.y - top) * scaleY;
+        glow.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
+        glow.style.opacity = '1';
+      });
+    }
+  }, [onPointerMove]);
+
+  const handlePointerLeave = useCallback((e) => {
+    onPointerLeave?.(e);
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    ptRef.current = null;
+    if (glowRef.current) glowRef.current.style.opacity = '0';
+  }, [onPointerLeave]);
+
+  const variantClass = variant === 'amber' ? 'lg-chat-surface--amber' : '';
+
+  return (
+    <Component
+      {...props}
+      ref={hostRef}
+      data-radius={radius}
+      onPointerEnter={handlePointerEnter}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      className={`lg-chat-surface ${variantClass} ${className}`}
+    >
+      <span className="lg-chat-surface-glow-clip" aria-hidden="true">
+        <span ref={glowRef} className="lg-chat-surface-glow" />
+      </span>
+      <span className="lg-chat-surface-tint" aria-hidden="true" />
+      {children}
+    </Component>
+  );
+};
 
 const ChatPage = () => {
   const dispatch = useDispatch();
@@ -164,7 +297,7 @@ const ChatPage = () => {
   }, [isAuth, isInit, navigate]);
 
   const buddy = useMemo(() => {
-    const memberBuddy = members.find((m) => m.user_id !== currentUser?.id);
+    const memberBuddy = members.find((member) => member.user_id !== currentUser?.id);
     if (memberBuddy) {
       const profileData = memberBuddy.profiles || {};
       return {
@@ -192,8 +325,8 @@ const ChatPage = () => {
     const today = new Date();
     const tMonth = today.getMonth() + 1;
     const tDay = today.getDate();
-    return members.filter((m) => {
-      const dob = m.profiles?.dob || m.profiles?.date_of_birth;
+    return members.filter((member) => {
+      const dob = member.profiles?.dob || member.profiles?.date_of_birth;
       if (!dob) return false;
       const parts = String(dob).split('T')[0].split('-');
       if (parts.length === 3) {
@@ -271,7 +404,7 @@ const ChatPage = () => {
       const membersData = membersRes.data || [];
 
       const isUserMember = membersData.some(
-        (m) => m.user_id === currentUser.id && (m.status === 'active' || !m.status || m.status === 'owner' || m.status === 'admin')
+        (member) => member.user_id === currentUser.id && (member.status === 'active' || !member.status || member.status === 'owner' || member.status === 'admin')
       );
 
       const isPrivate =
@@ -293,7 +426,7 @@ const ChatPage = () => {
       setMembers(membersData);
       groupMemoryCache.set(currentGroupId, { group: groupData, members: membersData });
 
-      const targetBuddyId = membersData.find((m) => m.user_id !== currentUser?.id)?.user_id || groupData?.private_buddy?.id;
+      const targetBuddyId = membersData.find((member) => member.user_id !== currentUser?.id)?.user_id || groupData?.private_buddy?.id;
 
       if (targetBuddyId) {
         const { data: blocks } = await supabase
@@ -326,7 +459,7 @@ const ChatPage = () => {
         setGroup((prev) => (prev ? { ...prev, ...payload.new } : payload.new));
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, (payload) => {
-        setMembers((prev) => prev.map((m) => (m.user_id === payload.new.id ? { ...m, profiles: { ...m.profiles, ...payload.new } } : m)));
+        setMembers((prev) => prev.map((member) => (member.user_id === payload.new.id ? { ...member, profiles: { ...member.profiles, ...payload.new } } : member)));
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'blocked_users' }, fetchGroupData)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'group_members', filter: `group_id=eq.${currentGroupId}` }, fetchGroupData)
@@ -383,7 +516,7 @@ const ChatPage = () => {
       supabase.removeChannel(dataChannel);
       supabase.removeChannel(notifyChannel);
     };
-  }, [isAuth, currentGroupId, fetchGroupData, dispatch, currentUser?.id, group?.name]);
+  }, [isAuth, currentGroupId, isNewChat, fetchGroupData, dispatch, currentUser?.id, group?.name]);
 
   // XABAR YUBORISH VA PUSH NOTIFICATION CHAQIRISH
   const handleSendMessage = useCallback(async (payload) => {
@@ -562,9 +695,9 @@ const ChatPage = () => {
 
   const isMember = useMemo(() => {
     if (chatType === 'private' || isJoraAI) {
-      return members.some((m) => m.user_id === currentUser?.id);
+      return members.some((member) => member.user_id === currentUser?.id);
     }
-    return members.some((m) => m.user_id === currentUser?.id && (m.status === 'active' || !m.status || m.status === 'owner' || m.status === 'admin'));
+    return members.some((member) => member.user_id === currentUser?.id && (member.status === 'active' || !member.status || member.status === 'owner' || member.status === 'admin'));
   }, [members, currentUser?.id, chatType, isJoraAI]);
 
   const handleJoinGroup = useCallback(async () => {
@@ -637,13 +770,129 @@ const ChatPage = () => {
   if (isLoading || !group) return <Loader fullScreen text="Suhbat yuklanmoqda..." />;
 
   return (
+    /* MUHIM: transform-gpu / translate-z-0 / backface-hidden olib tashlandi —
+       aks holda ichki Liquid Glass SVG refraksiyalari orqadagi xabarlarni o'qiy olmaydi */
     <div
-      className={`${isDesktop ? 'relative' : 'absolute top-0 left-0'} w-full flex flex-col bg-slate-100 dark:bg-[#09090b] overflow-hidden select-none transition-colors duration-300 transform-gpu translate-z-0 backface-hidden`}
-      style={{ height: isDesktop ? '100%' : viewportHeight, overscrollBehavior: 'none', WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
+      className={`${isDesktop ? 'relative' : 'absolute top-0 left-0'} w-full flex flex-col bg-slate-100 dark:bg-[#09090b] overflow-hidden select-none transition-colors duration-300`}
+      style={{
+        height: isDesktop ? '100%' : viewportHeight,
+        overscrollBehavior: 'none',
+        WebkitTapHighlightColor: 'transparent',
+        touchAction: 'manipulation',
+      }}
     >
-      <div className="flex flex-col flex-1 min-h-0 w-full relative transform-gpu">
-        {/* CHAT HEADER */}
-        <div className="w-full shrink-0 z-40 flex flex-col pt-[env(safe-area-inset-top)] backdrop-blur-2xl backdrop-saturate-180 bg-white/85 dark:bg-[#121215]/90 border-b border-neutral-200/50 dark:border-white/10 shadow-sm transition-all duration-300 transform-gpu translate-z-0">
+      <div className="relative flex-1 min-h-0 w-full">
+        {/* 1. MESSAGES LIST — BUTUN EKRAN (inset-0):
+            Xabarlar header, pinned bar va input ortidan o'tib, real refraksiya beradi */}
+        <div className="absolute inset-0 z-10 flex flex-col min-h-0 w-full overscroll-y-contain">
+          <MessageList
+            onLoadMore={fetchMoreMessages}
+            onDelete={deleteMessage}
+            onReact={toggleReaction}
+            onPin={handlePin}
+            onMarkAsRead={markAsRead}
+            members={members}
+            group={displayGroup}
+          />
+        </div>
+
+        {/* 2. TYPING INDICATOR — SUYUQ SHISHA TOMCHI */}
+        <AnimatePresence>
+          {typingText && !heBlockedMe && (
+            <m.div
+              initial={{ opacity: 0, scale: 0.85, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.85, y: 8, transition: { duration: 0.15 } }}
+              transition={{ type: 'spring', stiffness: 450, damping: 28 }}
+              style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 84px)' }}
+              className="absolute left-4 z-20 flex flex-col items-start pointer-events-none"
+            >
+              <LiquidChatSurface
+                config={TYPING_GLASS_CONFIG}
+                radius={999}
+                className="rounded-full px-4 py-2.5 flex items-center gap-1.5"
+              >
+                <div className="relative z-10 flex items-center gap-1.5">
+                  {[0, 1, 2].map((i) => (
+                    <m.div
+                      key={i}
+                      animate={{ y: [0, -4, 0], opacity: [0.4, 1, 0.4] }}
+                      transition={{ duration: 1, repeat: Infinity, delay: i * 0.18 }}
+                      className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]"
+                    />
+                  ))}
+                </div>
+              </LiquidChatSurface>
+              <span className="text-[10.5px] text-neutral-600 dark:text-white/70 font-semibold mt-1 ml-2 tracking-wide drop-shadow-[0_1px_1px_rgba(255,255,255,0.4)] dark:drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                {typingText.replace('yozmoqda...', '...')}
+              </span>
+            </m.div>
+          )}
+        </AnimatePresence>
+
+        {/* 3. PINNED MESSAGES & GROUP BIRTHDAY BANNER — SUZUVCHI SHAFFOF QATLAM */}
+        <div
+          className="absolute left-0 right-0 z-30 flex flex-col gap-1.5 pointer-events-none"
+          style={{ top: 'calc(env(safe-area-inset-top, 0px) + 68px)' }}
+        >
+          <div className="pointer-events-auto">
+            <PinnedMessageBar
+              groupId={currentGroupId}
+              canUnpin={group?.allow_pinning !== false}
+              onScrollToMessage={handlePinnedClick}
+              onUnpin={(id) => handlePin(id, false)}
+            />
+          </div>
+
+          <AnimatePresence>
+            {chatType === 'group' && birthdayMembers.length > 0 && !birthdayDismissed && (
+              <LiquidChatSurface
+                as={m.div}
+                config={BIRTHDAY_GLASS_CONFIG}
+                radius={18}
+                variant="amber"
+                initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                className="pointer-events-auto mx-3 px-3.5 py-2 rounded-[18px] flex items-center justify-between gap-2"
+              >
+                <div className="relative z-10 flex items-center gap-1.5 min-w-0 text-xs sm:text-sm font-medium text-neutral-900 dark:text-white overflow-x-auto no-scrollbar">
+                  <span className="shrink-0">🎂 Bugun</span>
+                  {birthdayMembers.map((member, idx) => {
+                    const name = `${member.profiles?.first_name || ''} ${member.profiles?.last_name || ''}`.trim() || member.profiles?.username || 'User';
+                    return (
+                      <React.Fragment key={member.user_id || idx}>
+                        {idx > 0 && <span className="opacity-50">,</span>}
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/profile/${member.user_id}`)}
+                          className="font-semibold text-[var(--accent)] hover:underline shrink-0 bg-transparent border-0 cursor-pointer"
+                        >
+                          {name}
+                        </button>
+                      </React.Fragment>
+                    );
+                  })}
+                  <span className="shrink-0">tug'ilgan kuni</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBirthdayDismissed(true)}
+                  className="relative z-10 text-xs text-neutral-600 dark:text-white/65 hover:text-neutral-900 dark:hover:text-white shrink-0 px-1.5 bg-transparent border-0 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </LiquidChatSurface>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* 4. CHAT HEADER — ORQASIDAGI HAMMA PARDA, BLUR, BORDER VA SHADOW OLIB TASHLANDI */}
+        <div
+          className="absolute left-0 right-0 z-[45] pointer-events-none"
+          style={{ top: 'env(safe-area-inset-top, 0px)' }}
+        >
           <ChatHeader
             group={displayGroup || { name: 'Yuklanmoqda...' }}
             buddy={buddy}
@@ -656,88 +905,12 @@ const ChatPage = () => {
           />
         </div>
 
-        {/* PINNED MESSAGES & GROUP BIRTHDAY BANNER */}
-        <div className="w-full shrink-0 pt-[calc(env(safe-area-inset-top)+68px)] z-20 flex flex-col gap-1.5">
-          <PinnedMessageBar
-            groupId={currentGroupId}
-            canUnpin={group?.allow_pinning !== false}
-            onScrollToMessage={handlePinnedClick}
-            onUnpin={(id) => handlePin(id, false)}
-          />
-
-          {chatType === 'group' && birthdayMembers.length > 0 && !birthdayDismissed && (
-            <div className="mx-3 px-3.5 py-2 rounded-2xl glass-liquid border border-amber-400/35 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0 text-xs sm:text-sm font-medium text-neutral-900 dark:text-white overflow-x-auto no-scrollbar">
-                <span className="shrink-0">🎂</span>
-                {birthdayMembers.map((m, idx) => {
-                  const name = `${m.profiles?.first_name || ''} ${m.profiles?.last_name || ''}`.trim() || m.profiles?.username || 'User';
-                  return (
-                    <React.Fragment key={m.user_id || idx}>
-                      {idx > 0 && <span className="opacity-50">,</span>}
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/profile/${m.user_id}`)}
-                        className="font-semibold text-[var(--accent)] hover:underline shrink-0"
-                      >
-                        {name}
-                      </button>
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                onClick={() => setBirthdayDismissed(true)}
-                className="text-xs text-neutral-500 dark:text-white/60 hover:text-neutral-900 dark:hover:text-white shrink-0 px-1.5"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* MESSAGES LIST */}
-        <div className="relative flex-1 min-h-0 w-full z-10 flex flex-col transition-colors duration-300 transform-gpu translate-z-0 will-change-scroll overscroll-y-contain">
-          <MessageList
-            onLoadMore={fetchMoreMessages}
-            onDelete={deleteMessage}
-            onReact={toggleReaction}
-            onPin={handlePin}
-            onMarkAsRead={markAsRead}
-            members={members}
-            group={displayGroup}
-          />
-
-          <AnimatePresence>
-            {typingText && !heBlockedMe && (
-              <m.div
-                initial={{ opacity: 0, scale: 0.85, y: 8 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.85, y: 8, transition: { duration: 0.15 } }}
-                transition={{ type: 'spring', stiffness: 450, damping: 28 }}
-                className="absolute bottom-20 left-4 z-20 flex flex-col items-start pointer-events-none transform-gpu will-change-transform"
-              >
-                <div className="bg-white/80 dark:bg-[#1c1c1e]/80 border border-neutral-200/60 dark:border-white/10 shadow-xl rounded-[18px] rounded-bl-sm px-4 py-2.5 flex items-center gap-1.5 backdrop-blur-xl transition-colors">
-                  {[0, 1, 2].map((i) => (
-                    <m.div
-                      key={i}
-                      animate={{ y: [0, -4, 0], opacity: [0.35, 1, 0.35] }}
-                      transition={{ duration: 1, repeat: Infinity, delay: i * 0.18 }}
-                      className="w-1.5 h-1.5 rounded-full bg-blue-500 dark:bg-[var(--accent)] transform-gpu"
-                    />
-                  ))}
-                </div>
-                <span className="text-[10.5px] text-neutral-500 dark:text-slate-400 font-semibold mt-1 ml-1 tracking-wide transition-colors">
-                  {typingText.replace('yozmoqda...', '...')}
-                </span>
-              </m.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {/* INPUT CONTAINER */}
-        <div className="w-full backdrop-blur-2xl backdrop-saturate-180 bg-white/75 dark:bg-[#121215]/80 border-t border-neutral-200/50 dark:border-white/10 flex flex-col z-40 shrink-0 shadow-[0_-8px_32px_rgba(0,0,0,0.08)] transition-all duration-300 transform-gpu translate-z-0">
-          <div className="pb-[env(safe-area-inset-bottom)]">
+        {/* 5. INPUT CONTAINER — HAR BIR TUGMA VA INPUT ALOHIDA SUZUVCHI LIQUID GLASS */}
+        <div
+          className="absolute bottom-0 left-0 right-0 z-40 pointer-events-none px-2.5 sm:px-3 pt-1"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)' }}
+        >
+          <div className="relative z-10 w-full pointer-events-none">
             <ChatInput
               onSend={handleSendMessage}
               groupSettings={displayGroup}

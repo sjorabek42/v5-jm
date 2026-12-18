@@ -1,8 +1,9 @@
-import React, { useState, useRef, useEffect, memo, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, memo, useMemo, useCallback, lazy, Suspense } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { m, AnimatePresence } from 'framer-motion';
 import {
-  Send, Mic, Video, X, Smile, Paperclip, Ban, Check, Lock, UserPlus, Unlock
+  Send, Mic, Video, X, Smile, Paperclip, Ban, Check, Lock, UserPlus, Unlock,
+  Sparkles, Languages, Wand2, Maximize2, Minimize2, Loader2, RotateCcw, Copy
 } from 'lucide-react';
 
 import {
@@ -16,13 +17,151 @@ import { formatDuration } from '../../utils/formatters';
 import { showToast, formatBytes, triggerHaptic, createUploadProgress, playSendSound } from '../../utils/notificationManager';
 import { MAX_FILE_SIZE_BYTES, ALLOWED_FORMATS } from '../../config/constants';
 import { useLazyMount } from '../../hooks/useLazyMount';
-import { lazy, Suspense } from 'react';
+import { applyLiquidGlass } from '../../utils/liquidGlass';
+import { supabase } from '../../config/supabaseClient';
+import { useTranslation } from '../../i18n';
+
 const EmojiStickerPicker = lazy(() => import('./EmojiStickerPicker'));
 const AttachmentSheet = lazy(() => import('./AttachmentSheet'));
 const LocationShareModal = lazy(() => import('./LocationShareModal'));
 const PollCreateModal = lazy(() => import('./PollCreateModal'));
-import { supabase } from '../../config/supabaseClient';
-import { useTranslation } from '../../i18n';
+
+// ===========================================================================
+// LIQUID GLASS KONFIGURATSIYALARI VA WRAPPER (ChatHeader bilan bir xil)
+// ===========================================================================
+
+const INPUT_PILL_CONFIG = {
+  glassThickness: 82,
+  bezelWidth: 24,
+  ior: 1.58,
+  scaleRatio: 1.24,
+  blur: 0,
+  saturate: 1.44,
+  chromatic: true,
+  dispersion: 0.16,
+  specularOpacity: 0.92,
+  balancedSpecular: false,
+};
+
+const INPUT_CIRCLE_CONFIG = {
+  glassThickness: 54,
+  bezelWidth: 18,
+  ior: 1.6,
+  scaleRatio: 1.22,
+  blur: 0,
+  saturate: 1.45,
+  chromatic: true,
+  dispersion: 0.18,
+  specularOpacity: 0.95,
+  balancedSpecular: true,
+};
+
+const INPUT_CARD_CONFIG = {
+  glassThickness: 72,
+  bezelWidth: 22,
+  ior: 1.56,
+  scaleRatio: 1.2,
+  blur: 0,
+  saturate: 1.38,
+  chromatic: true,
+  dispersion: 0.14,
+  specularOpacity: 0.88,
+  balancedSpecular: false,
+};
+
+const springTransition = {
+  type: 'spring',
+  stiffness: 420,
+  damping: 30,
+};
+
+const LiquidCapsule = ({
+  as: Component = 'div',
+  config = INPUT_PILL_CONFIG,
+  radius = 999,
+  className = '',
+  onPointerEnter,
+  onPointerMove,
+  onPointerLeave,
+  children,
+  ...props
+}) => {
+  const hostRef = useRef(null);
+  const glowRef = useRef(null);
+  const rectRef = useRef({ left: 0, top: 0, scaleX: 1, scaleY: 1 });
+  const rafRef = useRef(null);
+  const ptRef = useRef(null);
+
+  useEffect(() => {
+    const inst = applyLiquidGlass(hostRef.current, config);
+    return () => {
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      inst?.destroy();
+    };
+  }, [config]);
+
+  const handlePointerEnter = useCallback((e) => {
+    onPointerEnter?.(e);
+    const el = hostRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    rectRef.current = {
+      left: rect.left,
+      top: rect.top,
+      scaleX: rect.width > 0 ? el.clientWidth / rect.width : 1,
+      scaleY: rect.height > 0 ? el.clientHeight / rect.height : 1,
+    };
+  }, [onPointerEnter]);
+
+  const handlePointerMove = useCallback((e) => {
+    onPointerMove?.(e);
+    ptRef.current = { x: e.clientX, y: e.clientY };
+    if (!rafRef.current) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        const pt = ptRef.current;
+        const glow = glowRef.current;
+        if (!pt || !glow) return;
+        const { left, top, scaleX, scaleY } = rectRef.current;
+        const lx = (pt.x - left) * scaleX;
+        const ly = (pt.y - top) * scaleY;
+        glow.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
+        glow.style.opacity = '1';
+      });
+    }
+  }, [onPointerMove]);
+
+  const handlePointerLeave = useCallback((e) => {
+    onPointerLeave?.(e);
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    ptRef.current = null;
+    if (glowRef.current) glowRef.current.style.opacity = '0';
+  }, [onPointerLeave]);
+
+  return (
+    <Component
+      {...props}
+      ref={hostRef}
+      data-radius={radius}
+      onPointerEnter={handlePointerEnter}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      className={`lg-chat-capsule pointer-events-auto ${className}`}
+    >
+      <span className="lg-chat-glow-clip" aria-hidden="true">
+        <span ref={glowRef} className="lg-chat-glow" />
+      </span>
+      <span className="lg-chat-tint" aria-hidden="true" />
+      {children}
+    </Component>
+  );
+};
 
 // ===========================================================================
 // JORA BRIDGE (FLUTTER NATIVE <-> BROWSER GİBRID QATLAMI)
@@ -163,8 +302,6 @@ const initJoraBridge = () => {
     },
   };
 
-  // LocationShareModal va boshqa joylardagi navigator.geolocation chaqiruvlarini
-  // ilova ichida avtomatik Flutter GPS ga yo'naltirish (brauzerga xalaqit bermaydi)
   if (window.JoraBridge && navigator.geolocation && !navigator.geolocation.__joraPatched) {
     const origGetCurrentPosition = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
     navigator.geolocation.getCurrentPosition = (successCallback, errorCallback, options) => {
@@ -213,11 +350,49 @@ const triggerSmartVibrate = (pattern) => {
 // GEMINI API VA YORDAMCHI FUNKSIYALAR
 // ===========================================================================
 
-const GEMINI_API_KEY = import.meta.env.VITE_GOOGLE_API_KEY;;
+const GEMINI_API_KEY = import.meta.env.VITE_GOOGLE_API_KEY;
+const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 
 const JORAAI_SYSTEM_PROMPT = `Siz JoraAI deb nomlangan aqlli va yordamchi sun'iy intellekt assistentisiz. 
 Foydalanuvchi bilan do'stona va samimiy muloqot qilasiz. O'zingizni har doim faqat va faqat JoraAI deb tanishtirasiz. 
 Sizga yuborilgan barcha fayllar, rasmlar, audio, video, stiker va matnlarni tahlil qila olasiz.`;
+
+const TRANSLATE_LANGUAGES = [
+  { code: 'uz_latn', label: "O'zbek", promptName: "O'zbek tili (lotin yozuvi, zamonaviy va tabiiy imlo)" },
+  { code: 'uz_cyrl', label: 'Ўзбек', promptName: "O'zbek tili (kirill yozuvi, to'g'ri imlo)" },
+  { code: 'ru', label: 'Русский', promptName: 'Rus tili' },
+  { code: 'en', label: 'English', promptName: 'Ingliz tili' },
+  { code: 'tr', label: 'Türkçe', promptName: 'Turk tili' },
+  { code: 'ar', label: 'العربية', promptName: 'Arab tili' },
+  { code: 'kk', label: 'Қазақша', promptName: 'Qozoq tili' },
+  { code: 'ko', label: '한국어', promptName: 'Koreys tili' },
+  { code: 'de', label: 'Deutsch', promptName: 'Nemis tili' },
+  { code: 'fr', label: 'Français', promptName: 'Fransuz tili' },
+  { code: 'es', label: 'Español', promptName: 'Ispan tili' },
+];
+
+const FIX_MODES = [
+  {
+    id: 'strict',
+    label: 'Aniq tuzatish',
+    instruction: "Matnni O'SHA TILDA qoldiring (tarjima qilmang!). Barcha imlo xatolarini, grammatik xatolarni, noto'g'ri yozilgan so'zlarni, bosh/kichik harflarni, tutuq belgilarini (o', g') va barcha tinish belgilarini (nuqta, vergul, so'roq, undov, ikki nuqta, tire, qo'shtirnoq) qoidaga muvofiq aniq tuzating. Asl ma'no va ohangni saqlang.",
+  },
+  {
+    id: 'formal',
+    label: 'Rasmiy',
+    instruction: "Matnni O'SHA TILDA qoldiring (tarjima qilmang!). Barcha imlo, grammatika va tinish belgilarini aniq tuzating hamda ohangni muloyim, rasmiy va hurmatli ko'rinishga keltiring (o'zbek tilida 'siz' shaklida).",
+  },
+  {
+    id: 'friendly',
+    label: 'Samimiy',
+    instruction: "Matnni O'SHA TILDA qoldiring (tarjima qilmang!). Barcha imlo, grammatika va tinish belgilarini aniq tuzating hamda gaplarni ravon, tushunarli va samimiy ko'rinishga keltiring.",
+  },
+];
+
+const getExpandedMaxHeight = () => {
+  if (typeof window === 'undefined') return 360;
+  return Math.max(220, Math.min(Math.round(window.innerHeight * 0.52), 420));
+};
 
 const fileToBase64 = (file) => {
   return new Promise((resolve, reject) => {
@@ -293,7 +468,7 @@ const sendContentToGemini = async ({ content, messageType, file, extra }) => {
     };
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`,
+      `${GEMINI_ENDPOINT}?key=${GEMINI_API_KEY}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -312,6 +487,65 @@ const sendContentToGemini = async ({ content, messageType, file, extra }) => {
     console.error("Gemini API bilan ulanishda xatolik:", error);
     return "JoraAI tarmoq xatoligi sababli javob bera olmadi.";
   }
+};
+
+const runAiTextAction = async ({ mode, text, targetLangCode, fixModeId, signal }) => {
+  if (!GEMINI_API_KEY) {
+    throw new Error("Gemini API Key o'rnatilmagan.");
+  }
+
+  const rawText = (text || '').trim();
+  if (!rawText) {
+    throw new Error('Avval xabar matnini yozing.');
+  }
+
+  let systemText = '';
+  let userPrompt = '';
+
+  if (mode === 'translate') {
+    const lang = TRANSLATE_LANGUAGES.find((l) => l.code === targetLangCode) || TRANSLATE_LANGUAGES[0];
+    systemText =
+      "Siz professional tarjimonsiz. Matnni berilgan tilga tabiiy, aniq va kontekstga mos tarjima qiling. " +
+      "Qator tashlashlarini, emojilarni, @mention, #hashtag, URL havolalarni va raqamlarni o'zgartirmasdan saqlang. " +
+      "Javobda FAQAT tarjima qilingan matnni qaytaring — hech qanday izoh, kirish so'zi, prefiks yoki qo'shimcha qo'shtirnoq qo'shmang.";
+    userPrompt = `Quyidagi matnni "${lang.promptName}" tiliga tarjima qiling:\n\n${rawText}`;
+  } else {
+    const fixMode = FIX_MODES.find((fm) => fm.id === fixModeId) || FIX_MODES[0];
+    systemText =
+      "Siz professional muharrir va korrektorsiz. " +
+      fixMode.instruction + " " +
+      "Matnning qator tashlashlarini, emojilarini, @mention, #hashtag, URL havolalarini va raqamlarini o'zgartirmasdan saqlang. " +
+      "Javobda FAQAT tuzatilgan matnning o'zini qaytaring — hech qanday izoh, tushuntirish, prefiks yoki qo'shimcha qo'shtirnoq qo'shmang.";
+    userPrompt = rawText;
+  }
+
+  const response = await fetch(
+    `${GEMINI_ENDPOINT}?key=${GEMINI_API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal,
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          temperature: mode === 'fix' ? 0.15 : 0.3,
+        },
+      }),
+    }
+  );
+
+  const data = await response.json();
+  if (!response.ok || data?.error) {
+    console.error('Gemini Text Action Error:', data?.error || response.statusText);
+    throw new Error("AI javob bera olmadi. Qayta urinib ko'ring.");
+  }
+
+  const result = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  if (!result) {
+    throw new Error("Matnni qayta ishlab bo'lmadi.");
+  }
+  return result;
 };
 
 // ===========================================================================
@@ -374,7 +608,6 @@ const useHybridRecorder = (browserRecorder, onNativeAutoFinish) => {
         startTimer();
         return;
       } catch (err) {
-        // Flutter tomonda hali qo'shilmagan bo'lsa, avtomatik brauzer recorderiga o'tadi
         console.warn('Native voice fallback to browser:', err?.message);
       }
     }
@@ -390,7 +623,6 @@ const useHybridRecorder = (browserRecorder, onNativeAutoFinish) => {
         startTimer();
         return;
       } catch (err) {
-        // Flutter tomonda hali qo'shilmagan bo'lsa, avtomatik brauzer recorderiga o'tadi
         console.warn('Native video fallback to browser:', err?.message);
       }
     }
@@ -441,7 +673,7 @@ const useHybridRecorder = (browserRecorder, onNativeAutoFinish) => {
 };
 
 // ===========================================================================
-// LIQUID GLASS TELEGRAM STYLED INPUT KOMPONENTI (MUALLAQ FLOATING REJIM)
+// CRYSTAL LIQUID GLASS FLOATING CHAT INPUT
 // ===========================================================================
 
 const ChatInput = ({
@@ -475,15 +707,85 @@ const ChatInput = ({
     }
   });
 
-  // Chat almashganda qoralamani (draft) yuklash
+  const [file, setFile] = useState(null);
+  const [mediaMode, setMediaMode] = useState('voice');
+  const [cancelOffset, setCancelOffset] = useState(0);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [attachSheetOpen, setAttachSheetOpen] = useState(false);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [pollModalOpen, setPollModalOpen] = useState(false);
+  const [isAiThinking, setIsAiThinking] = useState(false);
+
+  // Kattalashtiriladigan input holatlari
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [isTallText, setIsTallText] = useState(false);
+  const [viewportMaxHeight, setViewportMaxHeight] = useState(getExpandedMaxHeight);
+
+  // AI yozish yordamchisi (Tarjima / Tuzatish) holatlari
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [aiMode, setAiMode] = useState('fix');
+  const [aiTargetLang, setAiTargetLang] = useState('en');
+  const [aiFixMode, setAiFixMode] = useState('strict');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResult, setAiResult] = useState('');
+  const [aiError, setAiError] = useState('');
+  const [aiUndoText, setAiUndoText] = useState(null);
+
+  const pickerEverOpened = useLazyMount(pickerOpen);
+  const attachSheetEverOpened = useLazyMount(attachSheetOpen);
+  const locationModalEverOpened = useLazyMount(locationModalOpen);
+  const pollModalEverOpened = useLazyMount(pollModalOpen);
+
+  const textareaRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const pressTimer = useRef(null);
+  const startX = useRef(0);
+  const isProcessingRef = useRef(false);
+  const prevGroupIdRef = useRef(groupId);
+  const wasEditingRef = useRef(false);
+  const aiAbortRef = useRef(null);
+  const aiUndoTimerRef = useRef(null);
+
+  const abortAiRequest = useCallback(() => {
+    if (aiAbortRef.current) {
+      aiAbortRef.current.abort();
+      aiAbortRef.current = null;
+    }
+    setAiLoading(false);
+  }, []);
+
+  const clearAiUndo = useCallback(() => {
+    if (aiUndoTimerRef.current) {
+      clearTimeout(aiUndoTimerRef.current);
+      aiUndoTimerRef.current = null;
+    }
+    setAiUndoText(null);
+  }, []);
+
+  // Ekran o'lchami o'zgarganda kengaytirilgan input maksimumini yangilash
   useEffect(() => {
+    const onResize = () => setViewportMaxHeight(getExpandedMaxHeight());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Chat almashganda qoralamani (draft) yuklash va vaqtincha holatlarni tozalash
+  useEffect(() => {
+    if (prevGroupIdRef.current === groupId) return;
+    prevGroupIdRef.current = groupId;
+    setIsExpanded(false);
+    setAiPanelOpen(false);
+    setAiResult('');
+    setAiError('');
+    abortAiRequest();
+    clearAiUndo();
     if (!groupId || editingMessage) return;
     try {
       setText(localStorage.getItem(`chat_draft_${groupId}`) || '');
     } catch {
       setText('');
     }
-  }, [groupId, editingMessage]);
+  }, [groupId, editingMessage, abortAiRequest, clearAiUndo]);
 
   // Qoralamani avtomatik saqlash
   useEffect(() => {
@@ -495,28 +797,6 @@ const ChatInput = ({
       /* ignore */
     }
   }, [text, groupId, editingMessage]);
-  const [file, setFile] = useState(null);
-  const [mediaMode, setMediaMode] = useState('voice');
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [attachSheetOpen, setAttachSheetOpen] = useState(false);
-  const [locationModalOpen, setLocationModalOpen] = useState(false);
-  const [pollModalOpen, setPollModalOpen] = useState(false);
-
-  // PERFORMANCE: bu 4 ta panel/modal kodi faqat FOYDALANUVCHI ularni birinchi
-  // marta ochganda yuklanadi (lazy chunk) — asosiy chat ekrani ular bilan
-  // og'irlashmaydi, chunki aksariyat xabar yozish seansida ular umuman
-  // ochilmasligi mumkin.
-  const pickerEverOpened = useLazyMount(pickerOpen);
-  const attachSheetEverOpened = useLazyMount(attachSheetOpen);
-  const locationModalEverOpened = useLazyMount(locationModalOpen);
-  const pollModalEverOpened = useLazyMount(pollModalOpen);
-  const [isAiThinking, setIsAiThinking] = useState(false);
-
-  const textareaRef = useRef(null);
-  const fileInputRef = useRef(null);
-  const pressTimer = useRef(null);
-  const startX = useRef(0);
-  const isProcessingRef = useRef(false);
 
   const myRole = membership?.role;
   const isBlockedInGroup = membership?.is_blocked;
@@ -539,26 +819,42 @@ const ChatInput = ({
     return null;
   }, [isGlobalBlocked, isMember, isGroup, isChannel, isBlockedInGroup, isPrivate, isBlocked, isBlockedByBuddy, isAiChat]);
 
-  const canSendAnything = fundamentalBlock === null && (isPrivileged || isAiChat || (groupSettings?.allow_messages !== false && myPermissions.can_send_messages !== false));
+  const canSendAnything =
+    fundamentalBlock === null &&
+    (isPrivileged || isAiChat || (groupSettings?.allow_messages !== false && myPermissions.can_send_messages !== false));
   const isOnlyReading = isChannel && !isPrivileged;
 
   const showTextInputs = canSendAnything && !isOnlyReading;
-  const showAttachmentInput = showTextInputs && (isPrivileged || isAiChat || (groupSettings?.allow_files !== false && myPermissions.can_send_media !== false));
-  const showVoiceVideoInput = showTextInputs && (isPrivileged || isAiChat || (groupSettings?.allow_voice_notes !== false && myPermissions.can_send_voice_video_notes !== false));
-  const canSendLocation = showTextInputs && (isPrivileged || isAiChat || (groupSettings?.allow_location !== false && myPermissions.can_send_location !== false));
-  const canSendPolls = showTextInputs && isGroup && (isPrivileged || (groupSettings?.allow_polls !== false && myPermissions.can_send_polls !== false));
+  const showAttachmentInput =
+    showTextInputs &&
+    (isPrivileged || isAiChat || (groupSettings?.allow_files !== false && myPermissions.can_send_media !== false));
+  const showVoiceVideoInput =
+    showTextInputs &&
+    (isPrivileged || isAiChat || (groupSettings?.allow_voice_notes !== false && myPermissions.can_send_voice_video_notes !== false));
+  const canSendLocation =
+    showTextInputs &&
+    (isPrivileged || isAiChat || (groupSettings?.allow_location !== false && myPermissions.can_send_location !== false));
+  const canSendPolls =
+    showTextInputs &&
+    isGroup &&
+    (isPrivileged || (groupSettings?.allow_polls !== false && myPermissions.can_send_polls !== false));
 
   useEffect(() => {
     return () => {
       if (pressTimer.current) clearTimeout(pressTimer.current);
+      if (aiAbortRef.current) aiAbortRef.current.abort();
+      if (aiUndoTimerRef.current) clearTimeout(aiUndoTimerRef.current);
     };
   }, []);
 
+  // Tahrirlash rejimiga kirish/chiqish (boshlang'ich draftni o'chirib yubormaydi)
   useEffect(() => {
     if (editingMessage) {
+      wasEditingRef.current = true;
       setText(editingMessage.content || '');
       if (showTextInputs) textareaRef.current?.focus();
-    } else {
+    } else if (wasEditingRef.current) {
+      wasEditingRef.current = false;
       setText('');
     }
   }, [editingMessage, showTextInputs]);
@@ -567,8 +863,11 @@ const ChatInput = ({
     if (!showTextInputs) {
       setPickerOpen(false);
       setAttachSheetOpen(false);
+      setAiPanelOpen(false);
+      setIsExpanded(false);
+      abortAiRequest();
     }
-  }, [showTextInputs]);
+  }, [showTextInputs, abortAiRequest]);
 
   const validateFile = useCallback((f) => {
     if (f.size > MAX_FILE_SIZE_BYTES) {
@@ -655,6 +954,148 @@ const ChatInput = ({
     cancelRecording
   } = activeRecorder;
 
+  // Textarea balandligini matnga va kengaytirilgan rejimga qarab silliq moslashtirish
+  const currentMaxHeight = isExpanded ? viewportMaxHeight : 180;
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el || isRecording) return;
+    el.style.height = 'auto';
+    const rawScrollHeight = el.scrollHeight;
+    const minHeight = isExpanded ? 220 : 48;
+    const nextHeight = Math.min(Math.max(rawScrollHeight, minHeight), currentMaxHeight);
+    el.style.height = `${nextHeight}px`;
+
+    const shouldBeTall = rawScrollHeight > 96;
+    setIsTallText((prev) => (prev === shouldBeTall ? prev : shouldBeTall));
+  }, [text, isRecording, isExpanded, currentMaxHeight]);
+
+  // Matn tozalansa kengaytirilgan holatni yopish
+  useEffect(() => {
+    if (!text.trim() && isExpanded) {
+      setIsExpanded(false);
+    }
+  }, [text, isExpanded]);
+
+  useEffect(() => {
+    if (!isRecording) {
+      setCancelOffset(0);
+    } else {
+      setAiPanelOpen(false);
+      abortAiRequest();
+    }
+  }, [isRecording, abortAiRequest]);
+
+  const canShowExpandBtn = useMemo(() => {
+    if (isExpanded) return true;
+    if (isTallText) return true;
+    if (text.length > 90) return true;
+    const lineBreaks = (text.match(/\n/g) || []).length;
+    return lineBreaks >= 2;
+  }, [isExpanded, isTallText, text]);
+
+  const handleToggleExpand = useCallback(() => {
+    triggerHaptic('light');
+    setIsExpanded((prev) => !prev);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, []);
+
+  // AI yozish rejimini boshqarish
+  const handleToggleAiPanel = useCallback(() => {
+    if (!showTextInputs) return;
+    triggerHaptic('light');
+    setAiPanelOpen((prev) => {
+      const next = !prev;
+      if (!next) {
+        abortAiRequest();
+        setAiError('');
+      }
+      return next;
+    });
+  }, [showTextInputs, abortAiRequest]);
+
+  const handleRunAi = useCallback(async (overrideOptions = {}) => {
+    const mode = overrideOptions.mode || aiMode;
+    const targetLangCode = overrideOptions.targetLangCode || aiTargetLang;
+    const fixModeId = overrideOptions.fixModeId || aiFixMode;
+
+    if (!text.trim()) {
+      setAiError('Avval xabar matnini yozing.');
+      setAiResult('');
+      return;
+    }
+
+    abortAiRequest();
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+
+    setAiLoading(true);
+    setAiError('');
+    setAiResult('');
+    triggerHaptic('light');
+
+    try {
+      const output = await runAiTextAction({
+        mode,
+        text,
+        targetLangCode,
+        fixModeId,
+        signal: controller.signal,
+      });
+      if (aiAbortRef.current !== controller) return;
+      setAiResult(output);
+      triggerHaptic('success');
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      if (aiAbortRef.current !== controller) return;
+      setAiError(err?.message || "Xatolik yuz berdi. Qayta urinib ko'ring.");
+    } finally {
+      if (aiAbortRef.current === controller) {
+        aiAbortRef.current = null;
+        setAiLoading(false);
+      }
+    }
+  }, [aiMode, aiTargetLang, aiFixMode, text, abortAiRequest]);
+
+  const handleApplyAiResult = useCallback(() => {
+    if (!aiResult) return;
+    const previousText = text;
+    setText(aiResult);
+    onTyping?.();
+    setAiResult('');
+    setAiError('');
+    setAiPanelOpen(false);
+    triggerHaptic('success');
+
+    clearAiUndo();
+    setAiUndoText(previousText);
+    aiUndoTimerRef.current = setTimeout(() => {
+      setAiUndoText(null);
+      aiUndoTimerRef.current = null;
+    }, 8000);
+
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, [aiResult, text, onTyping, clearAiUndo]);
+
+  const handleUndoAi = useCallback(() => {
+    if (aiUndoText === null) return;
+    setText(aiUndoText);
+    onTyping?.();
+    clearAiUndo();
+    triggerHaptic('light');
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, [aiUndoText, onTyping, clearAiUndo]);
+
+  const handleCopyAiResult = useCallback(() => {
+    if (!aiResult) return;
+    navigator.clipboard?.writeText(aiResult).then(() => {
+      showToast('Nusxalandi', 'success');
+      triggerHaptic('light');
+    }).catch(() => {
+      showToast('Nusxalab bo‘lmadi', 'error');
+    });
+  }, [aiResult]);
+
   const handleSend = useCallback(() => {
     if (fundamentalBlock || isOnlyReading || !canSendAnything || !currentUser) return;
     if (!text.trim() && !file) return;
@@ -677,12 +1118,17 @@ const ChatInput = ({
 
     setText('');
     setFile(null);
+    setIsExpanded(false);
+    setAiPanelOpen(false);
+    setAiResult('');
+    setAiError('');
+    abortAiRequest();
+    clearAiUndo();
     dispatch(clearReplyTo());
     dispatch(clearEditingMessage());
-    if (textareaRef.current) textareaRef.current.style.height = '44px';
 
     dispatchMessage(payload);
-  }, [fundamentalBlock, isOnlyReading, canSendAnything, currentUser, text, file, editingMessage, dispatch, dispatchMessage]);
+  }, [fundamentalBlock, isOnlyReading, canSendAnything, currentUser, text, file, editingMessage, dispatch, dispatchMessage, abortAiRequest, clearAiUndo]);
 
   const handleSendSticker = useCallback((stickerUrl) => {
     if (!showTextInputs) return;
@@ -707,7 +1153,7 @@ const ChatInput = ({
   }, [showTextInputs, dispatchMessage]);
 
   const handleInsertEmoji = useCallback((emoji) => {
-    setText((t) => t + emoji);
+    setText((prev) => prev + emoji);
     textareaRef.current?.focus();
   }, []);
 
@@ -765,7 +1211,6 @@ const ChatInput = ({
     setAttachSheetOpen(false);
 
     if (kind === 'media' || kind === 'document') {
-      // Flutter ilova ichida bo'lsa Native File Picker ishlaydi, brauzerda oddiy <input type="file">
       if (JoraNative?.isApp()) {
         handleNativeFilePick(kind);
         return;
@@ -822,9 +1267,16 @@ const ChatInput = ({
     if (fundamentalBlock || !showVoiceVideoInput) return;
     if (text.trim() || editingMessage || file) return;
 
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+
     triggerSmartVibrate(50);
     startX.current = e.clientX;
     isProcessingRef.current = false;
+    setCancelOffset(0);
 
     pressTimer.current = setTimeout(() => {
       if (mediaMode === 'voice') startVoiceRecording();
@@ -832,10 +1284,17 @@ const ChatInput = ({
     }, 250);
   };
 
+  const onMediaPointerMove = (e) => {
+    if (!isRecording) return;
+    const diff = Math.max(0, startX.current - e.clientX);
+    setCancelOffset(Math.min(diff, 110));
+  };
+
   const finishRecording = async () => {
     if (isProcessingRef.current || !showVoiceVideoInput) return;
     try {
       isProcessingRef.current = true;
+      setCancelOffset(0);
       const result = await stopRecording();
       if (result && result.file) {
         triggerSmartVibrate([30, 50]);
@@ -858,6 +1317,15 @@ const ChatInput = ({
     if (fundamentalBlock || !showVoiceVideoInput) return;
     if (pressTimer.current) clearTimeout(pressTimer.current);
 
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+
+    const diff = startX.current - e.clientX;
+    setCancelOffset(0);
+
     if (!isRecording) {
       if (!isProcessingRef.current) {
         setMediaMode((prev) => (prev === 'voice' ? 'video' : 'voice'));
@@ -868,7 +1336,6 @@ const ChatInput = ({
 
     if (isProcessingRef.current) return;
 
-    const diff = startX.current - e.clientX;
     if (diff > 80) {
       isProcessingRef.current = true;
       cancelRecording();
@@ -880,235 +1347,683 @@ const ChatInput = ({
     await finishRecording();
   };
 
-  const audioScale = isRecording && audioLevel > 0 ? 1 + audioLevel / 200 : 1;
+  const audioScale = isRecording && audioLevel > 0 ? 1 + Math.min(audioLevel, 90) / 220 : 1;
+  const cancelReady = cancelOffset > 80;
+  const hasContent = Boolean(text.trim() || file);
 
-  const glassStyle = "bg-white/60 dark:bg-neutral-900/60 backdrop-blur-2xl backdrop-saturate-150 border border-white/40 dark:border-white/10 shadow-[0_8px_32px_0_rgba(0,0,0,0.12),inset_0_1px_1px_0_rgba(255,255,255,0.4)] dark:shadow-[0_8px_32px_0_rgba(0,0,0,0.37),inset_0_1px_1px_0_rgba(255,255,255,0.05)]";
+  const shellClass =
+    'relative w-full flex flex-col gap-2 pointer-events-auto select-none bg-transparent';
 
+  // 1. Bloklangan yoki qo'shilish talab qilinadigan holat
   if (fundamentalBlock) {
     return (
       <m.div
-        initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 15 }}
-        className="absolute bottom-0 left-0 right-0 w-full pb-safe z-40 p-3 flex items-center justify-center pointer-events-none transition-all duration-300"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 12 }}
+        transition={springTransition}
+        className={`${shellClass} items-center`}
       >
         {fundamentalBlock === 'join_required' ? (
-          <button
+          <LiquidCapsule
+            as={m.button}
+            type="button"
+            config={INPUT_PILL_CONFIG}
+            radius={999}
+            whileHover={{ scale: 1.015 }}
+            whileTap={{ scale: 0.97 }}
+            transition={springTransition}
             onClick={onJoin}
-            className={`pointer-events-auto w-full max-w-md h-[52px] ${glassStyle} bg-blue-500/80 hover:bg-blue-600/90 text-[var(--accent)] font-semibold rounded-2xl flex items-center justify-center gap-2.5 transition-all active:scale-[0.98]`}
+            className="lg-chat-accent relative w-full max-w-md h-12 sm:h-[52px] rounded-full flex items-center justify-center gap-2.5 text-white font-semibold border-0 outline-none cursor-pointer"
           >
-            <UserPlus size={22} strokeWidth={2.5} />
-            <span className="text-[16px]">{isChannel ? "Kanalga qo'shilish" : "Guruhga qo'shilish"}</span>
-          </button>
+            <span className="relative z-10 flex items-center gap-2.5">
+              <UserPlus size={20} strokeWidth={2.4} />
+              <span className="text-[15px] sm:text-[16px]">
+                {isChannel ? "Kanalga qo'shilish" : "Guruhga qo'shilish"}
+              </span>
+            </span>
+          </LiquidCapsule>
         ) : (
-          <div className={`pointer-events-auto flex items-center justify-between w-full max-w-2xl px-4 py-3 rounded-2xl gap-3 ${glassStyle}`}>
-            <div className="flex items-center gap-3 text-neutral-800 dark:text-neutral-200">
-              <Ban size={22} className="text-red-500 shrink-0" />
-              <span className="text-[14px] font-medium leading-tight">{fundamentalBlock}</span>
+          <LiquidCapsule
+            config={INPUT_CARD_CONFIG}
+            radius={26}
+            className="relative w-full max-w-2xl px-4 py-3 rounded-[26px] flex items-center justify-between gap-3"
+          >
+            <div className="relative z-10 flex items-center gap-3 min-w-0 text-neutral-900 dark:text-white/90">
+              <div className="w-8 h-8 rounded-full bg-red-500/15 flex items-center justify-center shrink-0">
+                <Ban size={18} className="text-red-500" strokeWidth={2.3} />
+              </div>
+              <span className="text-[13.5px] sm:text-[14px] font-medium leading-snug">
+                {fundamentalBlock}
+              </span>
             </div>
             {isPrivate && isBlocked && onUnblock && (
-              <button
+              <m.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
                 onClick={onUnblock}
-                className="text-xs font-bold text-[var(--accent)] hover:underline bg-[var(--accent)]/15 backdrop-blur-md px-3.5 py-2 rounded-xl transition-all active:scale-95 shrink-0 flex items-center gap-1.5 border border-[var(--accent)]/30"
+                className="relative z-10 shrink-0 text-[12.5px] font-bold text-[var(--accent)] bg-[var(--accent)]/15 hover:bg-[var(--accent)]/22 px-3.5 py-2 rounded-full transition-colors flex items-center gap-1.5 border border-[var(--accent)]/30 cursor-pointer"
               >
                 <Unlock size={14} strokeWidth={2.5} />
                 Ochish
-              </button>
+              </m.button>
             )}
-          </div>
+          </LiquidCapsule>
         )}
       </m.div>
     );
   }
 
+  // 2. Faqat o'qish rejimi (Kanal)
   if (isOnlyReading) {
     return (
       <m.div
-        initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }}
-        className="absolute bottom-0 left-0 right-0 w-full pb-safe z-40 p-3 flex items-center justify-center pointer-events-none"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={springTransition}
+        className={`${shellClass} items-center`}
       >
-        <div className={`pointer-events-auto flex items-center justify-center gap-2.5 text-neutral-600 dark:text-white/70 px-6 py-3 rounded-2xl ${glassStyle}`}>
-          <Lock size={18} />
-          <span className="text-[15px] font-medium">Kanalda faqat administratorlar yoza oladi</span>
-        </div>
+        <LiquidCapsule
+          config={INPUT_PILL_CONFIG}
+          radius={999}
+          className="relative px-5 sm:px-6 h-12 sm:h-[52px] rounded-full flex items-center justify-center max-w-full"
+        >
+          <div className="relative z-10 flex items-center gap-2.5 text-neutral-700 dark:text-white/80 min-w-0">
+            <Lock size={17} strokeWidth={2.2} className="shrink-0 opacity-85" />
+            <span className="text-[13.5px] sm:text-[14.5px] font-medium truncate">
+              Kanalda faqat administratorlar yoza oladi
+            </span>
+          </div>
+        </LiquidCapsule>
       </m.div>
     );
   }
 
+  // 3. Asosiy Liquid Glass Floating Input
   return (
-    <m.div
-      layout
-      className="absolute bottom-5 left-0 right-0 w-full pb-safe z-40 px-3 py-2 flex flex-col gap-2 pointer-events-none bg-transparent"
-    >
-      <AnimatePresence>
-        {isAiThinking && (
-          <m.div
-            initial={{ opacity: 0, y: 5, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 5, scale: 0.95 }}
-            className={`pointer-events-auto self-center px-4 py-1.5 rounded-full text-[var(--accent)] text-xs font-semibold flex items-center gap-2 justify-center ${glassStyle}`}
-          >
-            <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-ping" />
-            JoraAI javob tayyorlamoqda...
-          </m.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence initial={false}>
-        {(replyTo || editingMessage || file) && (
-          <m.div
-            initial={{ height: 0, opacity: 0, y: 10 }}
-            animate={{ height: 'auto', opacity: 1, y: 0 }}
-            exit={{ height: 0, opacity: 0, y: 10 }}
-            className={`pointer-events-auto bottom-5 w-full px-4 py-2.5 rounded-2xl flex items-center gap-3.5 overflow-hidden transition-all ${glassStyle}`}
-          >
-            <div className={`w-1 h-9 rounded-full shrink-0 ${editingMessage ? 'bg-amber-400' : 'bg-[var(--accent)]'}`} />
-            <div className="flex-1 min-w-0">
-              <p className={`text-[11px] font-bold uppercase tracking-wider ${editingMessage ? 'text-amber-500' : 'text-[var(--accent)]'}`}>
-                {editingMessage ? 'Tahrirlash' : file ? `Fayl biriktirildi · ${formatBytes(file.size)}` : 'Javob'}
-              </p>
-              <p className="text-sm text-neutral-800 dark:text-white/90 truncate mt-0.5">
-                {editingMessage?.content || file?.name || replyTo?.content || (replyTo?.message_type === 'image' ? '📷 Rasm' : replyTo?.message_type === 'video' ? '📹 Video' : 'Media')}
-              </p>
-            </div>
-            <button
-              onClick={() => { setFile(null); dispatch(clearReplyTo()); dispatch(clearEditingMessage()); if (editingMessage) setText(''); }}
-              className="p-1.5 hover:bg-black/5 dark:hover:bg-white/10 rounded-full transition-colors active:scale-90 shrink-0"
-            >
-              <X size={18} className="text-neutral-500 dark:text-white/50" />
-            </button>
-          </m.div>
-        )}
-      </AnimatePresence>
-
-      <div className="flex items-end justify-between w-full gap-2.5 pointer-events-none">
+    <>
+      {/* MUHIM: layout / backdrop-filter / transform-gpu qo'yilmaydi —
+          aks holda ichki kapsulalar orqadagi chat xabarlarini ko'rmay qoladi */}
+      <div className={shellClass}>
+        {/* JoraAI javob holati */}
         <AnimatePresence>
-          {showAttachmentInput && !isRecording && (
-            <m.button
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0, opacity: 0 }}
-              onClick={() => setAttachSheetOpen(true)}
-              className={`pointer-events-auto bottom-5 w-[48px] h-[48px] rounded-full flex items-center justify-center shrink-0 text-[var(--accent)] hover:scale-105 active:scale-95 transition-all ${glassStyle}`}
+          {isAiThinking && (
+            <m.div
+              initial={{ opacity: 0, y: 8, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.94 }}
+              transition={springTransition}
+              className="self-center"
             >
-              <Paperclip size={22} strokeWidth={2.2} className="-rotate-45" />
-            </m.button>
+              <LiquidCapsule
+                config={INPUT_CIRCLE_CONFIG}
+                radius={999}
+                className="relative px-4 py-1.5 rounded-full"
+              >
+                <div className="relative z-10 flex items-center gap-2 text-[var(--accent)] text-[12px] sm:text-[12.5px] font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-ping shrink-0" />
+                  <span>JoraAI javob tayyorlamoqda...</span>
+                </div>
+              </LiquidCapsule>
+            </m.div>
           )}
         </AnimatePresence>
 
-        <m.div
-          layout
-          className={`pointer-events-auto flex-1 min-h-[48px] rounded-[26px] flex items-end transition-all duration-300 relative ${glassStyle} ${isRecording
-              ? 'border-red-500/40 shadow-[0_0_25px_rgba(239,68,68,0.25)]'
-              : 'focus-within:border-[var(--accent)]/50'
-            }`}
-        >
-          {isRecording ? (
-            <div className="flex items-center w-full px-4 h-[48px] gap-3">
-              <m.span
-                animate={{ scale: [1, 1.3, 1], opacity: [1, 0.6, 1] }}
-                transition={{ repeat: Infinity, duration: 1 }}
-                className="w-3.5 h-3.5 bg-red-500 rounded-full shadow-[0_0_12px_rgba(239,68,68,0.9)] shrink-0"
-              />
-              <span className="flex-1 font-mono text-red-500 dark:text-red-400 text-[17px] tracking-wide font-semibold">{formatDuration(duration)}</span>
-              <m.div
-                animate={{ x: [0, -6, 0] }}
-                transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}
-                className="text-[13px] text-red-500/80 dark:text-white/60 font-semibold uppercase tracking-tight flex items-center gap-1.5"
+        {/* AI qo'llangandan keyingi Undo (Qaytarish) kapsulasi */}
+        <AnimatePresence>
+          {aiUndoText !== null && !aiPanelOpen && (
+            <m.div
+              initial={{ opacity: 0, y: 8, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.94 }}
+              transition={springTransition}
+              className="self-center"
+            >
+              <LiquidCapsule
+                config={INPUT_CIRCLE_CONFIG}
+                radius={999}
+                className="relative px-3.5 py-1.5 rounded-full flex items-center gap-2.5"
               >
-                <span>←</span> Bekor qilish
-              </m.div>
-            </div>
-          ) : (
-            <>
-              <button
-                onClick={handleOpenPicker}
-                disabled={!showTextInputs}
-                className={`p-3 shrink-0 transition-all ${showTextInputs ? 'text-neutral-500 dark:text-white/50 hover:text-neutral-800 dark:hover:text-white active:scale-90' : 'text-neutral-300 dark:text-white/10 cursor-not-allowed'}`}
-              >
-                <Smile size={24} />
-              </button>
-
-              <textarea
-                ref={textareaRef}
-                value={text}
-                onChange={(e) => { setText(e.target.value); onTyping?.(); }}
-                disabled={!showTextInputs}
-                placeholder={
-                  !canSendAnything ? t('common.error') :
-                    file ? t('chat.type_message') :
-                      t('chat.type_message')
-                }
-                className={`flex-1 w-[100px] py-3 bg-transparent text-neutral-900 dark:text-white outline-none resize-none text-[16px] min-h-[44px] max-h-[160px] custom-scrollbar leading-[1.3] placeholder:text-neutral-400 dark:placeholder:text-white/40 transition-opacity duration-300 ${!showTextInputs ? 'opacity-50 cursor-not-allowed' : ''}`}
-                rows={1}
-                onInput={(e) => {
-                  e.target.style.height = 'auto';
-                  e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px';
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 768) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-              />
-            </>
+                <span className="relative z-10 text-[12px] font-medium text-neutral-800 dark:text-white/85">
+                  Matn yangilandi
+                </span>
+                <button
+                  type="button"
+                  onClick={handleUndoAi}
+                  className="relative z-10 flex items-center gap-1 text-[12px] font-bold text-[var(--accent)] hover:opacity-80 bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  <RotateCcw size={13} strokeWidth={2.5} />
+                  Qaytarish
+                </button>
+              </LiquidCapsule>
+            </m.div>
           )}
-        </m.div>
+        </AnimatePresence>
 
-        <div className="pointer-events-auto shrink-0 h-[48px] w-[48px] relative flex items-center justify-center">
-          <AnimatePresence mode="wait">
-            {isRecording ? (
-              <m.button
-                key="finish-recording"
-                initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }}
-                onClick={finishRecording}
-                className={`w-[48px]  h-[48px] rounded-full flex items-center justify-center text-white bg-[var(--accent)] hover:opacity-95 active:scale-95 transition-all shadow-[0_4px_20px_rgba(59,130,246,0.4)] ${glassStyle}`}
+        {/* Gemini AI rejimi paneli: Tarjima va Tuzatish */}
+        <AnimatePresence>
+          {aiPanelOpen && showTextInputs && !isRecording && (
+            <m.div
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.97 }}
+              transition={springTransition}
+              className="w-full"
+            >
+              <LiquidCapsule
+                config={INPUT_CARD_CONFIG}
+                radius={22}
+                className="relative w-full px-3.5 sm:px-4 py-3 rounded-[22px] flex flex-col gap-2.5"
               >
-                <Check size={24} strokeWidth={3} />
-              </m.button>
-            ) : (text.trim() || file) ? (
-              <m.button
-                key="send"
-                initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }}
-                onClick={handleSend}
-                disabled={fundamentalBlock || !canSendAnything}
-                className={`w-[48px] h-[48px] rounded-full flex items-center justify-center text-white active:scale-95 transition-all ${glassStyle} ${editingMessage ? 'bg-amber-500 hover:bg-amber-600 shadow-[0_4px_20px_rgba(245,158,11,0.4)]' : 'bg-[var(--accent)] hover:opacity-95 shadow-[0_4px_20px_rgba(59,130,246,0.4)]'
-                  } ${(!canSendAnything || fundamentalBlock) ? 'opacity-40 cursor-not-allowed' : ''}`}
-              >
-                {fundamentalBlock || !canSendAnything ? (
-                  <Ban size={22} />
+                {/* Yuqori qator: bo'limlar va yopish */}
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAiMode('fix');
+                        setAiResult('');
+                        setAiError('');
+                        abortAiRequest();
+                      }}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold transition-colors border-0 cursor-pointer shrink-0 ${
+                        aiMode === 'fix'
+                          ? 'bg-[var(--accent)] text-white shadow-sm'
+                          : 'bg-white/40 dark:bg-white/10 text-neutral-800 dark:text-white/80 hover:bg-white/60 dark:hover:bg-white/15'
+                      }`}
+                    >
+                      <Wand2 size={14} strokeWidth={2.3} />
+                      <span>Tuzatish</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAiMode('translate');
+                        setAiResult('');
+                        setAiError('');
+                        abortAiRequest();
+                      }}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold transition-colors border-0 cursor-pointer shrink-0 ${
+                        aiMode === 'translate'
+                          ? 'bg-[var(--accent)] text-white shadow-sm'
+                          : 'bg-white/40 dark:bg-white/10 text-neutral-800 dark:text-white/80 hover:bg-white/60 dark:hover:bg-white/15'
+                      }`}
+                    >
+                      <Languages size={14} strokeWidth={2.3} />
+                      <span>Tarjima</span>
+                    </button>
+                  </div>
+
+                  <m.button
+                    type="button"
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.88 }}
+                    onClick={() => {
+                      setAiPanelOpen(false);
+                      abortAiRequest();
+                    }}
+                    aria-label="AI panelini yopish"
+                    className="p-1.5 rounded-full text-neutral-600 dark:text-white/70 hover:bg-white/30 dark:hover:bg-white/12 transition-colors shrink-0 bg-transparent border-0 cursor-pointer"
+                  >
+                    <X size={17} strokeWidth={2.4} />
+                  </m.button>
+                </div>
+
+                {/* Parametrlar: tillar yoki tuzatish uslubi */}
+                {aiMode === 'translate' ? (
+                  <div className="relative z-10 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                    {TRANSLATE_LANGUAGES.map((lang) => {
+                      const active = aiTargetLang === lang.code;
+                      return (
+                        <button
+                          key={lang.code}
+                          type="button"
+                          onClick={() => {
+                            setAiTargetLang(lang.code);
+                            setAiResult('');
+                            setAiError('');
+                          }}
+                          className={`px-2.5 py-1 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
+                            active
+                              ? 'bg-[var(--accent)]/18 text-[var(--accent)] border-[var(--accent)]/45 font-semibold'
+                              : 'bg-white/35 dark:bg-white/8 text-neutral-800 dark:text-white/80 border-black/5 dark:border-white/10 hover:bg-white/55 dark:hover:bg-white/14'
+                          }`}
+                        >
+                          {lang.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 ) : (
-                  <Send size={20} fill="var(--accent)" className="ml-0.5 text-[var(--accent)] " />
+                  <div className="relative z-10 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                    {FIX_MODES.map((fm) => {
+                      const active = aiFixMode === fm.id;
+                      return (
+                        <button
+                          key={fm.id}
+                          type="button"
+                          onClick={() => {
+                            setAiFixMode(fm.id);
+                            setAiResult('');
+                            setAiError('');
+                          }}
+                          className={`px-2.5 py-1 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
+                            active
+                              ? 'bg-[var(--accent)]/18 text-[var(--accent)] border-[var(--accent)]/45 font-semibold'
+                              : 'bg-white/35 dark:bg-white/8 text-neutral-800 dark:text-white/80 border-black/5 dark:border-white/10 hover:bg-white/55 dark:hover:bg-white/14'
+                          }`}
+                        >
+                          {fm.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-              </m.button>
-            ) : showVoiceVideoInput ? (
-              <m.button
-                key="media"
-                initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: audioScale, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                style={{ touchAction: 'none' }}
-                onContextMenu={(e) => e.preventDefault()}
-                onPointerDown={onMediaPointerDown}
-                onPointerUp={onMediaPointerUp}
-                onPointerCancel={onMediaPointerUp}
-                onPointerLeave={(e) => { if (isRecording) onMediaPointerUp(e); }}
-                className={`w-[48px] h-[48px] rounded-full flex items-center justify-center active:scale-95 transition-all ${glassStyle} ${mediaMode === 'voice'
-                    ? 'text-neutral-700 dark:text-white/80 hover:text-neutral-900 dark:hover:text-white'
-                    : 'text-[var(--accent)] bg-[var(--accent)]/15 border-[var(--accent)]/40 shadow-[0_4px_20px_rgba(59,130,246,0.2)]'
-                  }`}
+
+                {/* Xatolik */}
+                {aiError && (
+                  <p className="relative z-10 text-[12.5px] font-medium text-red-600 dark:text-red-400">
+                    {aiError}
+                  </p>
+                )}
+
+                {/* AI natijasi */}
+                {aiResult && !aiLoading && (
+                  <div className="relative z-10 rounded-2xl bg-white/55 dark:bg-black/25 border border-black/8 dark:border-white/12 px-3 py-2.5">
+                    <p className="text-[13.5px] sm:text-[14px] leading-relaxed text-neutral-900 dark:text-white whitespace-pre-wrap break-words max-h-[160px] overflow-y-auto custom-scrollbar">
+                      {aiResult}
+                    </p>
+                    <div className="flex items-center justify-end gap-1.5 mt-2 pt-2 border-t border-black/8 dark:border-white/10">
+                      <button
+                        type="button"
+                        onClick={handleCopyAiResult}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[12px] font-medium text-neutral-700 dark:text-white/80 bg-white/50 dark:bg-white/10 hover:bg-white/75 dark:hover:bg-white/16 border-0 cursor-pointer transition-colors"
+                      >
+                        <Copy size={13} strokeWidth={2.2} />
+                        <span>Nusxa</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRunAi()}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[12px] font-medium text-neutral-700 dark:text-white/80 bg-white/50 dark:bg-white/10 hover:bg-white/75 dark:hover:bg-white/16 border-0 cursor-pointer transition-colors"
+                      >
+                        <RotateCcw size={13} strokeWidth={2.2} />
+                        <span>Qayta</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleApplyAiResult}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-full text-[12px] font-bold text-white bg-[var(--accent)] hover:opacity-90 border-0 cursor-pointer transition-opacity"
+                      >
+                        <Check size={14} strokeWidth={2.6} />
+                        <span>Qo&apos;llash</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Ishga tushirish tugmasi (natija yo'q paytda yoki yuklanayotganda) */}
+                {(!aiResult || aiLoading) && (
+                  <div className="relative z-10 flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[11.5px] font-medium text-neutral-600 dark:text-white/60 truncate">
+                      {!text.trim()
+                        ? 'Avval xabar matnini yozing'
+                        : aiMode === 'translate'
+                          ? `${TRANSLATE_LANGUAGES.find((l) => l.code === aiTargetLang)?.label || ''} tiliga tarjima`
+                          : "O'z tilida imlo va tinish belgilarini tuzatish"}
+                    </span>
+                    <m.button
+                      type="button"
+                      whileTap={{ scale: 0.94 }}
+                      disabled={aiLoading || !text.trim()}
+                      onClick={() => handleRunAi()}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold text-white bg-[var(--accent)] border-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0 transition-opacity"
+                    >
+                      {aiLoading ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          <span>Tayyorlanmoqda...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles size={14} strokeWidth={2.3} />
+                          <span>{aiMode === 'translate' ? 'Tarjima qilish' : 'Tuzatish'}</span>
+                        </>
+                      )}
+                    </m.button>
+                  </div>
+                )}
+              </LiquidCapsule>
+            </m.div>
+          )}
+        </AnimatePresence>
+
+        {/* Reply / Edit / Biriktirilgan fayl kapsulasi */}
+        <AnimatePresence>
+          {(replyTo || editingMessage || file) && (
+            <m.div
+              initial={{ opacity: 0, y: 10, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.97 }}
+              transition={springTransition}
+              className="w-full"
+            >
+              <LiquidCapsule
+                config={INPUT_CARD_CONFIG}
+                radius={22}
+                className="relative w-full px-3.5 sm:px-4 py-2.5 rounded-[22px] flex items-center gap-3"
               >
-                {mediaMode === 'voice' ? <Mic size={24} /> : <Video size={24} />}
-              </m.button>
-            ) : null}
+                <div
+                  className={`relative z-10 w-1 h-9 rounded-full shrink-0 ${
+                    editingMessage ? 'bg-amber-400' : 'bg-[var(--accent)]'
+                  }`}
+                />
+                <div className="relative z-10 flex-1 min-w-0">
+                  <p
+                    className={`text-[11px] font-bold uppercase tracking-wider leading-none ${
+                      editingMessage ? 'text-amber-500' : 'text-[var(--accent)]'
+                    }`}
+                  >
+                    {editingMessage
+                      ? 'Tahrirlash'
+                      : file
+                        ? `Fayl biriktirildi · ${formatBytes(file.size)}`
+                        : 'Javob'}
+                  </p>
+                  <p className="text-[13.5px] sm:text-[14px] font-medium text-neutral-900 dark:text-white/90 truncate mt-1 drop-shadow-[0_1px_1px_rgba(255,255,255,0.35)] dark:drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)]">
+                    {editingMessage?.content ||
+                      file?.name ||
+                      replyTo?.content ||
+                      (replyTo?.message_type === 'image'
+                        ? '📷 Rasm'
+                        : replyTo?.message_type === 'video'
+                          ? '📹 Video'
+                          : 'Media')}
+                  </p>
+                </div>
+                <m.button
+                  type="button"
+                  whileHover={{ scale: 1.08 }}
+                  whileTap={{ scale: 0.88 }}
+                  onClick={() => {
+                    setFile(null);
+                    dispatch(clearReplyTo());
+                    dispatch(clearEditingMessage());
+                    if (editingMessage) setText('');
+                  }}
+                  aria-label="Bekor qilish"
+                  className="relative z-10 p-1.5 rounded-full text-neutral-600 dark:text-white/70 hover:bg-white/30 dark:hover:bg-white/12 transition-colors shrink-0 bg-transparent border-0 cursor-pointer"
+                >
+                  <X size={18} strokeWidth={2.4} />
+                </m.button>
+              </LiquidCapsule>
+            </m.div>
+          )}
+        </AnimatePresence>
+
+        {/* Asosiy kiritish qatori: Paperclip | Input kapsula | Send/Mic/Video */}
+        <div className="flex items-end justify-between w-full gap-1.5 sm:gap-2.5 pointer-events-none">
+          {/* 1. Fayl biriktirish dumaloq tugmasi */}
+          <AnimatePresence>
+            {showAttachmentInput && !isRecording && (
+              <m.div
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.6, opacity: 0 }}
+                transition={springTransition}
+                className="shrink-0"
+              >
+                <LiquidCapsule
+                  as={m.button}
+                  type="button"
+                  config={INPUT_CIRCLE_CONFIG}
+                  radius={999}
+                  whileHover={{ scale: 1.06 }}
+                  whileTap={{ scale: 0.92 }}
+                  transition={springTransition}
+                  onClick={() => setAttachSheetOpen(true)}
+                  aria-label="Fayl biriktirish"
+                  className="relative w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-full flex items-center justify-center text-[var(--accent)] border-0 outline-none cursor-pointer"
+                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                >
+                  <Paperclip size={21} strokeWidth={2.25} className="relative z-10 -rotate-45" />
+                </LiquidCapsule>
+              </m.div>
+            )}
           </AnimatePresence>
+
+          {/* 2. Asosiy Input / Recording Liquid kapsulasi */}
+          <LiquidCapsule
+            config={INPUT_PILL_CONFIG}
+            radius={26}
+            className={`lg-chat-input-pill relative flex-1 min-w-0 min-h-[48px] sm:min-h-[52px] rounded-[26px] flex items-end transition-shadow duration-200 ${
+              isRecording ? 'lg-chat-recording' : ''
+            }`}
+          >
+            {isRecording ? (
+              <div className="relative z-10 flex items-center w-full h-12 sm:h-[52px] px-3.5 sm:px-4 gap-2.5 sm:gap-3 overflow-hidden">
+                <m.span
+                  animate={{ scale: [1, 1.3, 1], opacity: [1, 0.55, 1] }}
+                  transition={{ repeat: Infinity, duration: 1 }}
+                  className="w-3 h-3 bg-red-500 rounded-full shadow-[0_0_12px_rgba(239,68,68,0.9)] shrink-0"
+                />
+                <span className="font-mono text-red-600 dark:text-red-400 text-[15.5px] sm:text-[16.5px] tracking-wide font-semibold shrink-0">
+                  {formatDuration(duration)}
+                </span>
+                <div
+                  className={`ml-auto text-[12.5px] sm:text-[13px] font-semibold flex items-center gap-1.5 transition-colors ${
+                    cancelReady
+                      ? 'text-red-600 dark:text-red-400'
+                      : 'text-neutral-700/80 dark:text-white/70'
+                  }`}
+                  style={{
+                    transform: `translate3d(${(-cancelOffset * 0.45).toFixed(1)}px, 0, 0)`,
+                  }}
+                >
+                  <span className="text-[14px]">←</span>
+                  <span className="truncate">
+                    {cancelReady ? "Qo'yib yuboring" : 'Bekor qilish'}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="relative z-10 flex items-end w-full min-w-0 pl-1 pr-1.5 sm:pl-1.5 sm:pr-2">
+                <m.button
+                  type="button"
+                  whileHover={showTextInputs ? { scale: 1.08 } : undefined}
+                  whileTap={showTextInputs ? { scale: 0.9 } : undefined}
+                  onClick={handleOpenPicker}
+                  disabled={!showTextInputs}
+                  aria-label="Emoji va stikerlar"
+                  className={`w-11 h-11 sm:w-12 sm:h-12 mb-0.5 flex items-center justify-center rounded-full shrink-0 bg-transparent border-0 transition-colors ${
+                    showTextInputs
+                      ? 'text-neutral-600 dark:text-white/70 hover:text-[var(--accent)] hover:bg-white/25 dark:hover:bg-white/10 cursor-pointer'
+                      : 'text-neutral-400/50 dark:text-white/20 cursor-not-allowed'
+                  }`}
+                >
+                  <Smile size={23} strokeWidth={2.1} />
+                </m.button>
+
+                <textarea
+                  ref={textareaRef}
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    onTyping?.();
+                  }}
+                  disabled={!showTextInputs}
+                  placeholder={
+                    !canSendAnything ? t('common.error') : t('chat.type_message')
+                  }
+                  rows={1}
+                  style={{ maxHeight: `${currentMaxHeight}px` }}
+                  className={`flex-1 min-w-0 w-full py-[13px] sm:py-[15px] px-1.5 sm:px-2 bg-transparent text-neutral-900 dark:text-white outline-none border-0 resize-none text-[16px] sm:text-[15.5px] font-medium leading-[22px] min-h-[48px] sm:min-h-[52px] custom-scrollbar placeholder:text-neutral-600/75 dark:placeholder:text-white/50 ${
+                    !showTextInputs ? 'opacity-50 cursor-not-allowed' : ''
+                  }`}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 768) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                />
+
+                {/* Ixcham o'ng tugmalar: uzun matnda Expand + AI rejimi */}
+                {showTextInputs && (
+                  <div className="flex flex-col items-center justify-end gap-0.5 mb-2 sm:mb-2.5 shrink-0">
+                    <AnimatePresence>
+                      {canShowExpandBtn && (
+                        <m.button
+                          key="expand-btn"
+                          type="button"
+                          initial={{ opacity: 0, scale: 0.6 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.6 }}
+                          whileTap={{ scale: 0.88 }}
+                          onClick={handleToggleExpand}
+                          aria-label={isExpanded ? 'Inputni kichraytirish' : 'Inputni kattalashtirish'}
+                          title={isExpanded ? 'Kichraytirish' : 'Kattalashtirish'}
+                          className={`w-8 h-8 flex items-center justify-center rounded-full bg-transparent border-0 transition-colors cursor-pointer ${
+                            isExpanded
+                              ? 'text-[var(--accent)] hover:bg-white/25 dark:hover:bg-white/10'
+                              : 'text-neutral-600 dark:text-white/65 hover:text-[var(--accent)] hover:bg-white/25 dark:hover:bg-white/10'
+                          }`}
+                        >
+                          {isExpanded ? (
+                            <Minimize2 size={17} strokeWidth={2.2} />
+                          ) : (
+                            <Maximize2 size={17} strokeWidth={2.2} />
+                          )}
+                        </m.button>
+                      )}
+                    </AnimatePresence>
+
+                    <m.button
+                      type="button"
+                      whileHover={{ scale: 1.08 }}
+                      whileTap={{ scale: 0.9 }}
+                      onClick={handleToggleAiPanel}
+                      aria-label="AI yozish yordamchisi"
+                      title="AI rejimi: Tuzatish va Tarjima"
+                      className={`w-8 h-8 flex items-center justify-center rounded-full bg-transparent border-0 transition-colors cursor-pointer ${
+                        aiPanelOpen
+                          ? 'text-[var(--accent)] bg-[var(--accent)]/15'
+                          : 'text-neutral-600 dark:text-white/65 hover:text-[var(--accent)] hover:bg-white/25 dark:hover:bg-white/10'
+                      }`}
+                    >
+                      <Sparkles size={18} strokeWidth={2.2} />
+                    </m.button>
+                  </div>
+                )}
+              </div>
+            )}
+          </LiquidCapsule>
+
+          {/* 3. O'ng dumaloq tugma: Finish Recording / Send / Mic-Video */}
+          {(isRecording || hasContent || showVoiceVideoInput) && (
+            <div className="shrink-0 w-12 h-12 sm:w-[52px] sm:h-[52px] relative flex items-center justify-center">
+              <AnimatePresence mode="wait">
+                {isRecording ? (
+                  <LiquidCapsule
+                    key="finish-recording"
+                    as={m.button}
+                    type="button"
+                    config={INPUT_CIRCLE_CONFIG}
+                    radius={999}
+                    initial={{ scale: 0.55, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.55, opacity: 0 }}
+                    whileTap={{ scale: 0.9 }}
+                    transition={springTransition}
+                    onClick={finishRecording}
+                    aria-label="Yozishni tugatish va yuborish"
+                    className="lg-chat-accent relative w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-full flex items-center justify-center text-white border-0 outline-none cursor-pointer"
+                  >
+                    <Check size={23} strokeWidth={2.8} className="relative z-10" />
+                  </LiquidCapsule>
+                ) : hasContent ? (
+                  <LiquidCapsule
+                    key="send"
+                    as={m.button}
+                    type="button"
+                    config={INPUT_CIRCLE_CONFIG}
+                    radius={999}
+                    initial={{ scale: 0.55, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.55, opacity: 0 }}
+                    whileHover={!fundamentalBlock && canSendAnything ? { scale: 1.06 } : undefined}
+                    whileTap={!fundamentalBlock && canSendAnything ? { scale: 0.9 } : undefined}
+                    transition={springTransition}
+                    onClick={handleSend}
+                    disabled={Boolean(fundamentalBlock) || !canSendAnything}
+                    aria-label={editingMessage ? 'Saqlash' : 'Yuborish'}
+                    className={`relative w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-full flex items-center justify-center text-white border-0 outline-none ${
+                      editingMessage ? 'lg-chat-amber' : 'lg-chat-accent'
+                    } ${
+                      !canSendAnything || fundamentalBlock
+                        ? 'opacity-40 cursor-not-allowed'
+                        : 'cursor-pointer'
+                    }`}
+                  >
+                    <span className="relative z-10 flex items-center justify-center">
+                      {fundamentalBlock || !canSendAnything ? (
+                        <Ban size={21} strokeWidth={2.4} />
+                      ) : editingMessage ? (
+                        <Check size={23} strokeWidth={2.8} />
+                      ) : (
+                        <Send size={20} strokeWidth={2.2} className="translate-x-[1px] -translate-y-[0.5px]" />
+                      )}
+                    </span>
+                  </LiquidCapsule>
+                ) : showVoiceVideoInput ? (
+                  <LiquidCapsule
+                    key={`media-${mediaMode}`}
+                    as={m.button}
+                    type="button"
+                    config={INPUT_CIRCLE_CONFIG}
+                    radius={999}
+                    initial={{ scale: 0.65, opacity: 0 }}
+                    animate={{ scale: audioScale, opacity: 1 }}
+                    exit={{ scale: 0.65, opacity: 0 }}
+                    whileHover={{ scale: 1.06 }}
+                    whileTap={{ scale: 0.92 }}
+                    transition={{ duration: 0.16 }}
+                    style={{ touchAction: 'none', WebkitTapHighlightColor: 'transparent' }}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerDown={onMediaPointerDown}
+                    onPointerMove={onMediaPointerMove}
+                    onPointerUp={onMediaPointerUp}
+                    onPointerCancel={onMediaPointerUp}
+                    aria-label={mediaMode === 'voice' ? 'Ovozli xabar' : 'Video xabar'}
+                    className={`relative w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-full flex items-center justify-center border-0 outline-none cursor-pointer ${
+                      mediaMode === 'video'
+                        ? 'lg-chat-accent-soft text-[var(--accent)]'
+                        : 'text-[var(--accent)]'
+                    }`}
+                  >
+                    <span className="relative z-10 flex items-center justify-center">
+                      {mediaMode === 'voice' ? (
+                        <Mic size={22} strokeWidth={2.2} />
+                      ) : (
+                        <Video size={22} strokeWidth={2.2} />
+                      )}
+                    </span>
+                  </LiquidCapsule>
+                ) : null}
+              </AnimatePresence>
+            </div>
+          )}
         </div>
       </div>
 
+      {/* Yashirin file input */}
       <input
         ref={fileInputRef}
         type="file"
         className="hidden"
         onChange={(e) => {
-          const f = e.target.files[0];
+          const f = e.target.files?.[0];
           e.target.value = '';
           if (!f || !validateFile(f)) return;
           setFile(f);
@@ -1116,6 +2031,7 @@ const ChatInput = ({
         }}
       />
 
+      {/* Lazy panellar va modallar */}
       <div className="pointer-events-auto">
         {pickerEverOpened && (
           <Suspense fallback={null}>
@@ -1159,7 +2075,7 @@ const ChatInput = ({
           </Suspense>
         )}
       </div>
-    </m.div>
+    </>
   );
 };
 

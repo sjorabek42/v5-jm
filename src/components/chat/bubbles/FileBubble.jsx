@@ -1,80 +1,60 @@
 // ==========================================
-// FileBubble.jsx — Fayl/Hujjat xabari
-// ==========================================
-// - Fayl turi bo'yicha ikonka (PDF, Word, Excel, ZIP va h.k.)
-// - Fayl nomi (truncate bilan)
-// - Hajmi va MIME type
-// - Yuklab olish tugmasi
-// - BaseBubble wrapper
+// FileBubble.jsx — Fayl/Hujjat xabari (Liquid Glass)
 // ==========================================
 
-import { useState } from 'react';
+import { useState, useCallback, memo } from 'react';
 import { useSelector } from 'react-redux';
 import {
   FileText, FileSpreadsheet, FileArchive,
   File, Download, CheckCircle2, Lock,
 } from 'lucide-react';
 import BaseBubble from './BaseBubble';
+import { FormattedRichText } from './TextBubble';
 import MediaViewerModal from '../../ui/MediaViewerModal';
-import { formatFileSize, truncateText } from '../../../utils/formatters';
-import { formatBytes, showToast } from '../../../utils/notificationManager';
+import { selectUser } from '../../../redux/authSlice';
+import { formatFileSize } from '../../../utils/formatters';
+import { formatBytes, showToast, triggerHaptic } from '../../../utils/notificationManager';
 
-// ==========================================
-// YORDAMCHI: MIME type bo'yicha ikonka va rang
-// ==========================================
 const getFileInfo = (mimeType = '', fileName = '') => {
   const mime = mimeType.toLowerCase();
-  const ext  = fileName.split('.').pop()?.toLowerCase() ?? '';
+  const ext = fileName.split('.').pop()?.toLowerCase() ?? '';
 
-  // PDF
   if (mime.includes('pdf') || ext === 'pdf') {
     return {
       icon: FileText,
-      color: 'text-red-500 dark:text-red-400',
-      bg:    'bg-red-500/10 dark:bg-red-500/15',
+      color: 'text-red-600 dark:text-red-400',
+      tint: 'bg-red-500/14 border-red-500/25',
       label: 'PDF',
     };
   }
 
-  // Word
-  if (
-    mime.includes('word') ||
-    mime.includes('document') ||
-    ['doc', 'docx'].includes(ext)
-  ) {
+  if (mime.includes('word') || mime.includes('document') || ['doc', 'docx'].includes(ext)) {
     return {
       icon: FileText,
       color: 'text-blue-600 dark:text-blue-400',
-      bg:    'bg-blue-500/10 dark:bg-blue-500/15',
-      label: 'Word',
+      tint: 'bg-blue-500/14 border-blue-500/25',
+      label: 'DOC',
     };
   }
 
-  // Excel
-  if (
-    mime.includes('excel') ||
-    mime.includes('spreadsheet') ||
-    ['xls', 'xlsx', 'csv'].includes(ext)
-  ) {
+  if (mime.includes('excel') || mime.includes('spreadsheet') || ['xls', 'xlsx', 'csv'].includes(ext)) {
     return {
       icon: FileSpreadsheet,
-      color: 'text-green-600 dark:text-green-400',
-      bg:    'bg-green-500/10 dark:bg-green-500/15',
-      label: 'Excel',
+      color: 'text-emerald-600 dark:text-emerald-400',
+      tint: 'bg-emerald-500/14 border-emerald-500/25',
+      label: 'XLS',
     };
   }
 
-  // Matn
   if (mime.includes('text') || ext === 'txt') {
     return {
       icon: FileText,
-      color: 'text-neutral-500 dark:text-slate-300',
-      bg:    'bg-neutral-500/10 dark:bg-slate-500/15',
+      color: 'text-slate-600 dark:text-slate-300',
+      tint: 'bg-slate-500/14 border-slate-500/25',
       label: 'TXT',
     };
   }
 
-  // Arxiv
   if (
     mime.includes('zip') ||
     mime.includes('rar') ||
@@ -84,157 +64,177 @@ const getFileInfo = (mimeType = '', fileName = '') => {
     return {
       icon: FileArchive,
       color: 'text-amber-600 dark:text-amber-400',
-      bg:    'bg-amber-500/10 dark:bg-amber-500/15',
-      label: 'Arxiv',
+      tint: 'bg-amber-500/14 border-amber-500/25',
+      label: 'ZIP',
     };
   }
 
-  // Boshqa
   return {
     icon: File,
-    color: 'text-neutral-400 dark:text-slate-400',
-    bg:    'bg-neutral-500/5 dark:bg-slate-500/10',
-    label: ext.toUpperCase() || 'Fayl',
+    color: 'text-neutral-600 dark:text-slate-300',
+    tint: 'bg-black/6 dark:bg-white/10 border-black/10 dark:border-white/15',
+    label: (ext || 'FILE').toUpperCase().slice(0, 4),
   };
 };
 
-// ==========================================
-// FAYL PLAYER (ichki komponent)
-// ==========================================
-const FilePlayer = ({ url, fileName, fileSize, mimeType, isMe, canDownload }) => {
+const FileCard = memo(({ url, fileName, fileSize, mimeType, isMe, canDownload, onOpenViewer }) => {
   const [downloading, setDownloading] = useState(false);
-  const [downloaded, setDownloaded]   = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
+  const [progressPct, setProgressPct] = useState(0);
   const [progressText, setProgressText] = useState('');
 
-  const { icon: Icon, color, bg, label } = getFileInfo(mimeType, fileName ?? '');
+  const { icon: Icon, color, tint, label } = getFileInfo(mimeType, fileName ?? '');
 
-  // TUZATILDI: avval yuklab olish jarayonida hech qanday % / KB-MB
-  // ko'rsatilmasdi — faqat indeterminat spinner aylanardi, foydalanuvchi
-  // qancha ketganini bilmasdi. Endi ReadableStream orqali real progressni
-  // KB/MB va % da ko'rsatadi (Telegram'dagi kabi).
-  const handleDownload = async (e) => {
-    e.stopPropagation();
-    if (!url || downloading) return;
+  const handleDownload = useCallback(
+    async (e) => {
+      e.stopPropagation();
+      if (!url || downloading) return;
 
-    if (!canDownload) {
-      showToast("Media yuklab olish ushbu guruhda taqiqlangan", 'error');
-      return;
-    }
-
-    setDownloading(true);
-    setProgressText('0%');
-    try {
-      const res = await fetch(url);
-      const total = Number(res.headers.get('content-length')) || fileSize || 0;
-      let loaded = 0;
-      const reader = res.body.getReader();
-      const chunks = [];
-
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        loaded += value.length;
-        if (total) {
-          setProgressText(`${Math.round((loaded / total) * 100)}% · ${formatBytes(loaded)}/${formatBytes(total)}`);
-        } else {
-          setProgressText(formatBytes(loaded));
-        }
+      if (!canDownload) {
+        showToast('Media yuklab olish ushbu guruhda taqiqlangan', 'error');
+        return;
       }
 
-      const blob = new Blob(chunks);
-      const href = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = href;
-      a.download = fileName ?? 'fayl';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(href);
+      triggerHaptic('light');
+      setDownloading(true);
+      setProgressPct(0);
+      setProgressText('0%');
 
-      setDownloaded(true);
-      setTimeout(() => setDownloaded(false), 3000);
-    } catch (err) {
-      showToast('Yuklab olishda xatolik yuz berdi', 'error');
-    } finally {
-      setDownloading(false);
-      setProgressText('');
-    }
-  };
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Download failed');
 
-  const displayName = truncateText(fileName ?? 'Nomsiz fayl', 28);
+        const total = Number(res.headers.get('content-length')) || fileSize || 0;
+        let blob;
 
-  // ---- Oq va Qora rejim foni va matnlariga to'liq moslashuv ----
-  const metaColor   = isMe ? 'text-white/60' : 'text-neutral-500 dark:text-slate-500';
-  const nameColor   = isMe ? 'text-white/95' : 'text-neutral-900 dark:text-slate-100';
-  const btnBg       = isMe
-    ? 'bg-white/15 hover:bg-white/25 text-white'
-    : 'bg-black/5 dark:bg-white/8 hover:bg-black/10 dark:hover:bg-white/14 text-neutral-700 dark:text-slate-300 hover:text-neutral-900 dark:hover:text-white';
+        if (res.body?.getReader) {
+          const reader = res.body.getReader();
+          const chunks = [];
+          let loaded = 0;
 
-  const [showViewer, setShowViewer] = useState(false);
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            loaded += value.length;
+            if (total > 0) {
+              const pct = Math.min(100, Math.round((loaded / total) * 100));
+              setProgressPct(pct);
+              setProgressText(`${pct}% · ${formatBytes(loaded)}/${formatBytes(total)}`);
+            } else {
+              setProgressText(formatBytes(loaded));
+            }
+          }
+          blob = new Blob(chunks, { type: mimeType || 'application/octet-stream' });
+        } else {
+          blob = await res.blob();
+          setProgressPct(100);
+        }
+
+        const href = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = fileName ?? 'fayl';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(href);
+
+        setDownloaded(true);
+        setTimeout(() => setDownloaded(false), 3000);
+      } catch {
+        showToast('Yuklab olishda xatolik yuz berdi', 'error');
+      } finally {
+        setDownloading(false);
+        setProgressPct(0);
+        setProgressText('');
+      }
+    },
+    [url, downloading, canDownload, fileSize, mimeType, fileName]
+  );
+
+  const safeName = fileName || 'Nomsiz fayl';
+  const metaText =
+    downloading && progressText
+      ? progressText
+      : [fileSize ? formatFileSize(fileSize) : '', mimeType ? label : ''].filter(Boolean).join(' · ');
 
   return (
     <div
-      onClick={() => setShowViewer(true)}
-      className="px-3 pt-2.5 pb-0 min-w-[220px] max-w-[280px] transition-colors duration-300 cursor-pointer"
+      role="button"
+      tabIndex={0}
+      onClick={onOpenViewer}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpenViewer?.();
+        }
+      }}
+      className="w-full max-w-[260px] sm:max-w-[320px] min-w-0 flex flex-col gap-1.5 py-0.5 cursor-pointer select-none group"
     >
-      <MediaViewerModal
-        isOpen={showViewer}
-        onClose={() => setShowViewer(false)}
-        type="file"
-        url={url}
-        fileName={fileName || 'file'}
-        mimeType={mimeType}
-        canDownload={canDownload}
-      />
-      <div className="flex items-center gap-3">
-
-        {/* ---- Fayl ikonkasi ---- */}
-        <div className={`shrink-0 w-11 h-11 rounded-xl ${bg} flex flex-col items-center justify-center gap-0.5 transition-colors duration-300`}>
-          <Icon size={18} className={`${color} transition-colors duration-300`} strokeWidth={1.8} />
-          <span className={`text-[8px] font-bold uppercase tracking-wide ${color} opacity-80 transition-colors duration-300`}>
+      <div className="flex items-center gap-2.5 min-w-0">
+        {/* Liquid Glass fayl ikonkasi */}
+        <div
+          className={`shrink-0 w-11 h-11 rounded-[14px] border backdrop-blur-md flex flex-col items-center justify-center gap-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] ${
+            isMe ? 'bg-white/18 border-white/30 text-white' : tint
+          }`}
+        >
+          <Icon
+            size={18}
+            strokeWidth={1.9}
+            className={isMe ? 'text-white' : color}
+          />
+          <span
+            className={`text-[8px] font-bold uppercase tracking-wider leading-none ${
+              isMe ? 'text-white/90' : color
+            }`}
+          >
             {label}
           </span>
         </div>
 
-        {/* ---- Matn qismi ---- */}
+        {/* Fayl nomi va hajmi */}
         <div className="flex-1 flex flex-col gap-0.5 min-w-0">
           <span
-            className={`text-sm font-medium leading-tight transition-colors duration-300 ${nameColor}`}
-            title={fileName}
+            title={safeName}
+            className={`text-[length:var(--msg-font-size)] font-semibold leading-snug truncate ${
+              isMe ? 'text-white' : 'text-neutral-900 dark:text-white'
+            }`}
           >
-            {displayName}
+            {safeName}
           </span>
-          <span className={`text-[11px] font-medium transition-colors duration-300 ${metaColor}`}>
-            {downloading && progressText ? progressText : (
-              <>
-                {fileSize ? formatFileSize(fileSize) : ''}
-                {fileSize && mimeType ? ' · ' : ''}
-                {mimeType ? label : ''}
-              </>
-            )}
+          <span
+            className={`text-[11px] font-medium tabular-nums truncate ${
+              isMe ? 'text-white/75' : 'text-neutral-500 dark:text-white/60'
+            }`}
+          >
+            {metaText || 'Fayl'}
           </span>
         </div>
 
-        {/* ---- Yuklab olish tugmasi ---- */}
+        {/* Liquid Glass yuklab olish kapsulasi */}
         <button
+          type="button"
           onClick={handleDownload}
           disabled={downloading}
-          title={canDownload ? "Yuklab olish" : "Yuklab olish taqiqlangan"}
+          aria-label={canDownload ? 'Yuklab olish' : 'Yuklab olish taqiqlangan'}
+          title={canDownload ? 'Yuklab olish' : 'Yuklab olish taqiqlangan'}
           className={[
-            'shrink-0 w-9 h-9 rounded-full flex items-center justify-center',
+            'shrink-0 w-9 h-9 rounded-full border backdrop-blur-md flex items-center justify-center cursor-pointer',
             'transition-all duration-150 active:scale-90',
-            btnBg,
-            downloading ? 'opacity-60 cursor-wait' : '',
+            isMe
+              ? 'bg-white/20 hover:bg-white/30 border-white/32 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
+              : 'bg-black/6 hover:bg-black/12 dark:bg-white/10 dark:hover:bg-white/18 border-black/10 dark:border-white/15 text-neutral-800 dark:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]',
+            downloading ? 'opacity-80 cursor-wait' : '',
           ].join(' ')}
         >
           {downloading ? (
-            <svg className="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none">
+            <svg className="animate-spin" width="15" height="15" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeOpacity="0.25" />
               <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
             </svg>
           ) : downloaded ? (
-            <CheckCircle2 size={16} className="text-green-500 dark:text-green-400" />
+            <CheckCircle2 size={16} className="text-emerald-400" />
           ) : canDownload ? (
             <Download size={15} />
           ) : (
@@ -242,31 +242,73 @@ const FilePlayer = ({ url, fileName, fileSize, mimeType, isMe, canDownload }) =>
           )}
         </button>
       </div>
+
+      {downloading && (
+        <div
+          className={`w-full h-1 rounded-full overflow-hidden ${
+            isMe ? 'bg-white/20' : 'bg-black/10 dark:bg-white/15'
+          }`}
+        >
+          <div
+            className={`h-full rounded-full transition-[width] duration-150 ${
+              isMe ? 'bg-white' : 'bg-[var(--accent)] dark:bg-[var(--accent-light)]'
+            }`}
+            style={{ width: `${progressPct || 12}%` }}
+          />
+        </div>
+      )}
     </div>
   );
-};
+});
 
-// ==========================================
-// WRAPPER (BaseBubble bilan)
-// ==========================================
+FileCard.displayName = 'FileCard';
+
 const FileBubble = (props) => {
-  const currentUser = useSelector((s) => s.auth.user);
-  const { message, groupSettings } = props;
+  const currentUser = useSelector(selectUser);
+  const { message, groupSettings, onMentionClick, onHashtagClick } = props;
   const isMe = message?.user_id === currentUser?.id;
   const canDownload = groupSettings?.allow_download_media !== false;
+  const [showViewer, setShowViewer] = useState(false);
 
   return (
-    <BaseBubble {...props}>
-      <FilePlayer
+    <>
+      <BaseBubble {...props} isMe={isMe}>
+        <FileCard
+          url={message.file_url}
+          fileName={message.file_name}
+          fileSize={message.file_size}
+          mimeType={message.mime_type}
+          isMe={isMe}
+          canDownload={canDownload}
+          onOpenViewer={() => setShowViewer(true)}
+        />
+        {message.content && (
+          <div
+            className={`lg-msg-text pt-2.5 px-1 text-[length:var(--msg-font-size)] leading-[1.5] font-normal min-w-0 max-w-[min(78vw,360px)] sm:max-w-[380px] select-text ${
+              isMe ? 'text-white/95' : 'text-neutral-900 dark:text-white/95'
+            }`}
+          >
+            <FormattedRichText
+              text={message.content}
+              onMentionClick={onMentionClick}
+              onHashtagClick={onHashtagClick}
+              isOwn={isMe}
+            />
+          </div>
+        )}
+      </BaseBubble>
+
+      <MediaViewerModal
+        isOpen={showViewer}
+        onClose={() => setShowViewer(false)}
+        type="file"
         url={message.file_url}
-        fileName={message.file_name}
-        fileSize={message.file_size}
+        fileName={message.file_name || 'file'}
         mimeType={message.mime_type}
-        isMe={isMe}
         canDownload={canDownload}
       />
-    </BaseBubble>
+    </>
   );
 };
 
-export default FileBubble;
+export default memo(FileBubble);

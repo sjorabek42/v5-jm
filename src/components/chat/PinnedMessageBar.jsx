@@ -133,14 +133,15 @@ const PinnedMessageBar = ({ groupId, canUnpin, onScrollToMessage, onUnpin }) => 
           animate={{ height: 'auto', opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
           transition={{ type: 'spring', damping: 28, stiffness: 380 }}
-          className="w-full shrink-0 overflow-hidden relative z-20 transition-colors select-none"
+          className="w-full shrink-0 overflow-hidden relative z-20 transition-colors select-none px-2.5 sm:px-3 pt-1"
         >
-          <div className="flex items-center justify-between px-3.5 py-1.5 gap-2">
+          <div className="lg-chat-capsule lg-fallback relative rounded-2xl flex items-center justify-between px-3.5 py-1.5 gap-2">
+            <span className="lg-chat-tint" aria-hidden="true" />
             {/* Xabarga o'tish (Scroll) */}
             <button
               type="button"
               onClick={() => onScrollToMessage?.(pinned.id)}
-              className="flex-1 min-w-0 flex items-center gap-2.5 py-0.5 px-1 rounded-xl text-left active:opacity-70 transition-opacity group"
+              className="relative z-10 flex-1 min-w-0 flex items-center gap-2.5 py-0.5 px-1 rounded-xl text-left active:opacity-70 transition-opacity group bg-transparent border-0 cursor-pointer"
             >
               {/* iOS Telegram style accent liniya */}
               <div className="w-0.5 h-7 rounded-full bg-[var(--accent)] shrink-0 transition-transform group-active:scale-y-90" />
@@ -153,7 +154,7 @@ const PinnedMessageBar = ({ groupId, canUnpin, onScrollToMessage, onUnpin }) => 
                   </span>
                 </div>
                 
-                <div className="text-[12px] font-medium text-neutral-800 dark:text-neutral-100 truncate mt-0.5 leading-snug">
+                <div className="text-[12px] font-medium text-neutral-900 dark:text-neutral-100 truncate mt-0.5 leading-snug">
                   {renderContentPreview()}
                 </div>
               </div>
@@ -164,7 +165,7 @@ const PinnedMessageBar = ({ groupId, canUnpin, onScrollToMessage, onUnpin }) => 
               <button
                 type="button"
                 onClick={handleUnpin}
-                className="w-6 h-6 rounded-full bg-neutral-200/60 dark:bg-white/10 flex items-center justify-center text-neutral-500 dark:text-neutral-400 hover:text-red-500 dark:hover:text-red-400 active:scale-90 transition-all shrink-0"
+                className="relative z-10 w-6 h-6 rounded-full bg-black/8 dark:bg-white/12 flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:text-red-500 dark:hover:text-red-400 active:scale-90 transition-all shrink-0 border-0 cursor-pointer"
                 title="Qadashni bekor qilish"
               >
                 <X size={13} strokeWidth={2.4} />

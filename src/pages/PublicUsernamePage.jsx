@@ -195,7 +195,7 @@ const PublicUsernamePage = () => {
 
         <div className="mt-5 p-3 rounded-2xl glass-liquid-card border border-black/5 dark:border-white/10 flex items-center justify-center gap-2 text-xs text-neutral-500 dark:text-white/55">
           <Lock size={14} />
-          <span>{t('public.login_required')}</span>
+          <span>Ma'lumotlarni ko'rish uchun tizimga kiring</span>
         </div>
 
         <m.button

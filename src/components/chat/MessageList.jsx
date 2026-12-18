@@ -1,13 +1,29 @@
-
-import React, { useEffect, useRef, useCallback, useState, useMemo, memo, useLayoutEffect } from 'react';
+import React, {
+  useEffect,
+  useRef,
+  useCallback,
+  useState,
+  useMemo,
+  memo,
+  useLayoutEffect,
+} from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { isToday, isYesterday, format, isSameDay } from 'date-fns';
 import { uz } from 'date-fns/locale';
 import { m, AnimatePresence } from 'framer-motion';
-import { 
-  ArrowDown, MessageSquareOff, Loader2, Clock, Reply, Ban, 
-  Copy, Check, Download, ExternalLink, Bot 
+import {
+  ArrowDown,
+  MessageSquareOff,
+  Loader2,
+  Clock,
+  Reply,
+  Ban,
+  Copy,
+  Check,
+  Download,
+  ExternalLink,
+  Bot,
 } from 'lucide-react';
 import { scrollToMessageById } from '../../utils/scrollToMessage';
 import ContactProfileModal from '../contacts/ContactProfileModal';
@@ -23,9 +39,8 @@ import {
   selectNewMessagesCount,
   incrementNewMessages,
   resetNewMessages,
-  setReplyTo
+  setReplyTo,
 } from '../../redux/chatSlice';
-
 import { supabase } from '../../config/supabaseClient';
 
 import TextBubble from './bubbles/TextBubble';
@@ -44,29 +59,35 @@ import GameInviteBubble from './bubbles/GameInviteBubble';
 import SystemMessage from './SystemMessage';
 
 // ==========================================
-// KOD BLOKI KOMPONENTI (Nusxalash tugmasi bilan)
+// KOD BLOKI (Liquid Glass + Nusxalash)
 // ==========================================
 const CodeBlock = memo(({ language, code }) => {
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const handleCopy = useCallback(() => {
-    navigator.clipboard.writeText(code);
+    navigator.clipboard?.writeText(code);
     setCopied(true);
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setCopied(false), 2000);
   }, [code]);
 
   return (
-    <div className="my-2 rounded-xl overflow-hidden border border-neutral-700/50 bg-[#1e1e1e] text-neutral-200 text-xs font-mono shadow-md select-text">
-      <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#252526] border-b border-neutral-700/40 text-neutral-400 select-none">
-        <span className="font-semibold text-[11px] uppercase tracking-wider">{language || 'code'}</span>
+    <div className="my-2 rounded-2xl overflow-hidden border border-white/15 bg-[#15171c]/90 backdrop-blur-md text-neutral-100 text-xs font-mono shadow-lg select-text">
+      <div className="flex items-center justify-between px-3.5 py-1.5 bg-white/[0.06] border-b border-white/10 text-neutral-300 select-none">
+        <span className="font-semibold text-[11px] uppercase tracking-wider">
+          {language || 'code'}
+        </span>
         <button
+          type="button"
           onClick={handleCopy}
-          className="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-white/10 text-neutral-300 transition-colors active:scale-95"
+          className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-white/12 text-neutral-200 transition-colors active:scale-95 cursor-pointer"
           title="Nusxalash"
         >
           {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
-          <span className="text-[11px] font-sans">{copied ? "Nusxalandi!" : "Nusxalash"}</span>
+          <span className="text-[11px] font-sans">{copied ? 'Nusxalandi!' : 'Nusxalash'}</span>
         </button>
       </div>
       <pre className="p-3.5 overflow-x-auto text-[13px] leading-relaxed font-mono custom-scrollbar">
@@ -95,7 +116,7 @@ const FormattedAiContent = memo(({ content = '' }) => {
       result.push({
         type: 'code',
         language: match[1] || 'text',
-        data: match[2].trim()
+        data: match[2].trim(),
       });
       lastIndex = match.index + match[0].length;
     }
@@ -112,19 +133,27 @@ const FormattedAiContent = memo(({ content = '' }) => {
     const textParts = text.split(urlRegex);
 
     return textParts.map((part, idx) => {
-      if (urlRegex.test(part)) {
+      if (/^https?:\/\/[^\s]+$/.test(part)) {
         const isImage = /\.(jpg|jpeg|png|webp|gif)($|\?)/i.test(part);
         if (isImage) {
           return (
-            <div key={idx} className="my-2 group relative inline-block max-w-full rounded-xl overflow-hidden border border-neutral-200 dark:border-white/10 shadow-sm">
-              <img src={part} alt="AI Media" className="max-h-60 object-cover rounded-xl w-full" loading="lazy" />
+            <div
+              key={idx}
+              className="my-2 group relative inline-block max-w-full rounded-2xl overflow-hidden border border-white/20 shadow-sm"
+            >
+              <img
+                src={part}
+                alt="AI Media"
+                className="max-h-60 object-cover rounded-2xl w-full"
+                loading="lazy"
+              />
               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                 <a
                   href={part}
                   target="_blank"
                   rel="noreferrer"
                   download
-                  className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/40 transition"
+                  className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/35 border border-white/25 transition"
                   title="Yuklab olish"
                 >
                   <Download size={16} />
@@ -133,7 +162,7 @@ const FormattedAiContent = memo(({ content = '' }) => {
                   href={part}
                   target="_blank"
                   rel="noreferrer"
-                  className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/40 transition"
+                  className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/35 border border-white/25 transition"
                   title="Ochish"
                 >
                   <ExternalLink size={16} />
@@ -143,7 +172,13 @@ const FormattedAiContent = memo(({ content = '' }) => {
           );
         }
         return (
-          <a key={idx} href={part} target="_blank" rel="noreferrer" className="text-blue-500 underline break-all hover:text-blue-600">
+          <a
+            key={idx}
+            href={part}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sky-500 dark:text-sky-400 underline break-all hover:opacity-80"
+          >
             {part}
           </a>
         );
@@ -158,7 +193,11 @@ const FormattedAiContent = memo(({ content = '' }) => {
         if (p.type === 'code') {
           return <CodeBlock key={index} language={p.language} code={p.data} />;
         }
-        return <span key={index} className="whitespace-pre-wrap">{renderTextWithMedia(p.data)}</span>;
+        return (
+          <span key={index} className="whitespace-pre-wrap">
+            {renderTextWithMedia(p.data)}
+          </span>
+        );
       })}
     </div>
   );
@@ -166,7 +205,7 @@ const FormattedAiContent = memo(({ content = '' }) => {
 FormattedAiContent.displayName = 'FormattedAiContent';
 
 // ==========================================
-// TYPEWRITER (KLAVIATURA CHIQARISH EFFEKTI)
+// TYPEWRITER
 // ==========================================
 const TypewriterText = memo(({ text = '', speed = 12, onComplete }) => {
   const [displayedText, setDisplayedText] = useState('');
@@ -179,18 +218,18 @@ const TypewriterText = memo(({ text = '', speed = 12, onComplete }) => {
 
     if (!text) {
       setIsDone(true);
-      if (onComplete) onComplete();
-      return;
+      onComplete?.();
+      return undefined;
     }
 
     const timer = setInterval(() => {
       if (index < text.length) {
-        setDisplayedText((prev) => prev + text.charAt(index));
-        index++;
+        index += 2;
+        setDisplayedText(text.slice(0, index));
       } else {
         clearInterval(timer);
         setIsDone(true);
-        if (onComplete) onComplete();
+        onComplete?.();
       }
     }, speed);
 
@@ -212,38 +251,37 @@ TypewriterText.displayName = 'TypewriterText';
 // JORA AI "YOZMOQDA..." INDIKATORI
 // ==========================================
 const AiTypingIndicator = memo(() => (
-  <m.div
-    initial={{ opacity: 0, y: 10, scale: 0.95 }}
-    animate={{ opacity: 1, y: 0, scale: 1 }}
-    exit={{ opacity: 0, y: 10, scale: 0.95 }}
-    className="flex items-center gap-2 mb-3.5 ml-1 select-none"
-  >
-    <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-md">
-      <Bot size={15} />
+  <div className="flex items-end gap-2 mb-3 px-1 select-none">
+    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-md ring-2 ring-white/30 shrink-0">
+      <Bot size={16} />
     </div>
-    <div className="px-3.5 py-2 rounded-2xl bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-300 text-xs flex items-center gap-2 shadow-sm border border-neutral-200/50 dark:border-white/5 backdrop-blur-md">
-      <span className="font-medium flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-        <Bot size={13} className="animate-pulse" /> Jora AI yozmoqda
+    <div className="px-4 py-2.5 rounded-2xl rounded-bl-sm bg-white/75 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 text-xs flex items-center gap-2 shadow-sm border border-black/8 dark:border-white/12 backdrop-blur-xl">
+      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+        Jora AI yozmoqda
       </span>
-      <div className="flex items-center gap-1 ml-1">
-        <m.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0 }} className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-        <m.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-        <m.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-      </div>
+      <span className="flex items-center gap-1">
+        <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce [animation-delay:-0.2s]" />
+        <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce [animation-delay:-0.1s]" />
+        <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce" />
+      </span>
     </div>
-  </m.div>
+  </div>
 ));
 AiTypingIndicator.displayName = 'AiTypingIndicator';
 
 const DateDivider = memo(({ date }) => {
   const label = useMemo(() => {
     const d = new Date(date);
-    return isToday(d) ? 'Bugun' : isYesterday(d) ? 'Kecha' : format(d, "d MMMM, yyyy", { locale: uz });
+    return isToday(d)
+      ? 'Bugun'
+      : isYesterday(d)
+        ? 'Kecha'
+        : format(d, 'd MMMM, yyyy', { locale: uz });
   }, [date]);
 
   return (
-    <div className="flex flex-col items-center justify-center py-3 my-1 select-none w-full clear-both">
-      <span className="text-[11px] font-semibold text-neutral-500 dark:text-white/40 uppercase tracking-widest bg-neutral-100 dark:bg-white/5 px-3 py-0.5 rounded-full backdrop-blur-md">
+    <div className="flex items-center justify-center py-3 my-1 select-none w-full">
+      <span className="text-[11px] font-semibold text-neutral-600 dark:text-white/60 uppercase tracking-widest bg-white/65 dark:bg-white/[0.08] border border-black/8 dark:border-white/12 px-3.5 py-1 rounded-full backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]">
         {label}
       </span>
     </div>
@@ -252,13 +290,173 @@ const DateDivider = memo(({ date }) => {
 DateDivider.displayName = 'DateDivider';
 
 const UnreadDivider = memo(() => (
-  <div className="flex items-center gap-2 py-2 my-1 select-none w-full clear-both px-2">
-    <div className="flex-1 h-px bg-red-400/30" />
-    <span className="text-[10.5px] font-bold text-red-400 uppercase tracking-widest">Yangi xabarlar</span>
-    <div className="flex-1 h-px bg-red-400/30" />
+  <div className="flex items-center gap-2.5 py-2.5 my-1 select-none w-full px-2">
+    <div className="flex-1 h-px bg-rose-400/35" />
+    <span className="text-[10.5px] font-bold text-rose-500 dark:text-rose-400 uppercase tracking-widest px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20 backdrop-blur-sm">
+      Yangi xabarlar
+    </span>
+    <div className="flex-1 h-px bg-rose-400/35" />
   </div>
 ));
 UnreadDivider.displayName = 'UnreadDivider';
+
+// ==========================================
+// TELEGRAM USLUBIDAGI PASTKI USER ICON / AVATAR
+// ==========================================
+const BottomUserAvatar = memo(({ profile, isOwn, onClick }) => {
+  const initials = useMemo(() => {
+    const f = profile?.first_name?.[0] || '';
+    const l = profile?.last_name?.[0] || '';
+    return (f + l).toUpperCase() || 'U';
+  }, [profile?.first_name, profile?.last_name]);
+
+  const label = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || 'Foydalanuvchi';
+
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+      title={label}
+      aria-label={`${label} profili`}
+      className={[
+        'w-8 h-8 sm:w-9 sm:h-9 rounded-full shrink-0 overflow-hidden cursor-pointer',
+        'flex items-center justify-center text-[11px] font-bold select-none',
+        'backdrop-blur-md border transition-transform duration-150 active:scale-90',
+        'shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_4px_12px_-4px_rgba(15,23,42,0.28)]',
+        isOwn
+          ? 'bg-[var(--accent)]/85 border-white/40 text-white'
+          : 'bg-white/75 dark:bg-white/12 border-black/12 dark:border-white/20 text-neutral-800 dark:text-white',
+      ].join(' ')}
+    >
+      {profile?.avatar_url ? (
+        <img
+          src={profile.avatar_url}
+          alt={label}
+          loading="lazy"
+          draggable="false"
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        <span>{initials}</span>
+      )}
+    </button>
+  );
+});
+BottomUserAvatar.displayName = 'BottomUserAvatar';
+
+// ==========================================
+// YENGIL SWIPE-TO-REPLY WRAPPER (QOTMAYDI)
+// ==========================================
+const SwipeableMessageRow = memo(({
+  msg,
+  isBirthday,
+  isOwn,
+  showAvatar,
+  profile,
+  onUserClick,
+  onSwipeReply,
+  children,
+}) => {
+  const rowRef = useRef(null);
+  const startXRef = useRef(0);
+  const startYRef = useRef(0);
+  const trackingRef = useRef(false);
+  const triggeredRef = useRef(false);
+  const [showReplyHint, setShowReplyHint] = useState(false);
+
+  const handlePointerDown = useCallback(
+    (e) => {
+      if (isBirthday || e.pointerType === 'mouse') return;
+      startXRef.current = e.clientX;
+      startYRef.current = e.clientY;
+      trackingRef.current = true;
+      triggeredRef.current = false;
+    },
+    [isBirthday]
+  );
+
+  const handlePointerMove = useCallback((e) => {
+    if (!trackingRef.current || !rowRef.current) return;
+    const dx = e.clientX - startXRef.current;
+    const dy = e.clientY - startYRef.current;
+
+    // Vertikal scroll bo'lsa swipe'ni darhol bekor qilamiz
+    if (Math.abs(dy) > 14 && Math.abs(dx) < Math.abs(dy)) {
+      trackingRef.current = false;
+      rowRef.current.style.transform = '';
+      setShowReplyHint(false);
+      return;
+    }
+
+    const clamped = isOwn
+      ? Math.max(-72, Math.min(0, dx))
+      : Math.max(0, Math.min(72, dx));
+
+    if (Math.abs(clamped) > 8) {
+      rowRef.current.style.transform = `translate3d(${clamped}px,0,0)`;
+      if (Math.abs(clamped) >= 48 && !triggeredRef.current) {
+        triggeredRef.current = true;
+        setShowReplyHint(true);
+      }
+    }
+  }, [isOwn]);
+
+  const finishSwipe = useCallback(() => {
+    if (!trackingRef.current) return;
+    trackingRef.current = false;
+    if (rowRef.current) {
+      rowRef.current.style.transform = '';
+    }
+    if (triggeredRef.current) {
+      onSwipeReply?.(msg);
+      if (navigator.vibrate) navigator.vibrate(18);
+    }
+    setShowReplyHint(false);
+  }, [msg, onSwipeReply]);
+
+  if (isBirthday) {
+    return <div className="w-full flex justify-center min-w-0">{children}</div>;
+  }
+
+  return (
+    <div
+      className={`relative flex items-end gap-2 w-full min-w-0 ${
+        isOwn ? 'justify-end' : 'justify-start'
+      }`}
+    >
+      {/* Reply badge (faqat swipe paytida) */}
+      {showReplyHint && !isOwn && (
+        <div className="w-7 h-7 rounded-full bg-white/80 dark:bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0 mb-1">
+          <Reply size={14} className="text-[var(--accent)] dark:text-[var(--accent-light)]" />
+        </div>
+      )}
+
+      <div
+        ref={rowRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishSwipe}
+        onPointerCancel={finishSwipe}
+        className={`flex items-end gap-2 min-w-0 max-w-[90%] sm:max-w-[74%] transition-transform duration-150 ease-out ${
+          isOwn ? 'flex-row-reverse' : 'flex-row'
+        }`}
+        style={{ willChange: 'transform', touchAction: 'pan-y' }}
+      >
+        <div className="relative flex items-end min-w-0 flex-1">{children}</div>
+      </div>
+
+      {showReplyHint && isOwn && (
+        <div className="w-7 h-7 rounded-full bg-white/80 dark:bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0 mb-1">
+          <Reply size={14} className="text-[var(--accent)] dark:text-[var(--accent-light)]" />
+        </div>
+      )}
+    </div>
+  );
+});
+SwipeableMessageRow.displayName = 'SwipeableMessageRow';
 
 const BUBBLE_COMPONENTS = {
   text: TextBubble,
@@ -277,7 +475,6 @@ const BUBBLE_COMPONENTS = {
   game_invite: GameInviteBubble,
 };
 
-// Scroll pozitsiyasini chat bo'yicha eslab qolish
 const scrollMemoryMap = new Map();
 
 const MessageList = ({
@@ -289,12 +486,13 @@ const MessageList = ({
   onMarkAsRead,
   group,
   isAiTyping = false,
-  onMentionClick: externalMentionClick
+  onMentionClick: externalMentionClick,
 }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
   const currentUser = useSelector(selectUser);
+  const currentUserId = currentUser?.id;
   const messages = useSelector(selectMessages);
   const isLoading = useSelector(selectIsLoading);
   const isLoadingMore = useSelector(selectIsLoadingMore);
@@ -305,7 +503,6 @@ const MessageList = ({
 
   const [selectedUser, setSelectedUser] = useState(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
-  const [swipedMessageId, setSwipedMessageId] = useState(null);
   const [unreadDividerId, setUnreadDividerId] = useState(null);
   const [isMentionSearching, setIsMentionSearching] = useState(false);
   const [targetScrollId, setTargetScrollId] = useState(null);
@@ -314,26 +511,30 @@ const MessageList = ({
   const [blockedSet, setBlockedSet] = useState(() => new Set());
 
   const listRef = useRef(null);
-  const bottomRef = useRef(null);
   const prevScrollHeightRef = useRef(0);
   const isUserScrollingRef = useRef(false);
   const isInitialMount = useRef(true);
   const lastSeenLastMessageIdRef = useRef(null);
+  const scrollRafRef = useRef(null);
+  const readSentIdsRef = useRef(new Set());
 
-  // Contacts va Blocked userlar keshini fonda bir marta yuklash
   useEffect(() => {
-    if (!currentUser?.id) return;
+    if (!currentUserId) return undefined;
+    let active = true;
 
-    let isSubscribed = true;
-
-    const fetchPrivacyAndContacts = async () => {
+    (async () => {
       try {
         const [{ data: contactsData }, { data: blockedList }] = await Promise.all([
-          supabase.from('contacts').select('contact_user_id, saved_name').eq('user_id', currentUser.id),
-          supabase.from('blocked_users').select('user_id, blocked_user_id').or(`user_id.eq.${currentUser.id},blocked_user_id.eq.${currentUser.id}`)
+          supabase
+            .from('contacts')
+            .select('contact_user_id, saved_name')
+            .eq('user_id', currentUserId),
+          supabase
+            .from('blocked_users')
+            .select('user_id, blocked_user_id')
+            .or(`user_id.eq.${currentUserId},blocked_user_id.eq.${currentUserId}`),
         ]);
-
-        if (!isSubscribed) return;
+        if (!active) return;
 
         const cMap = {};
         contactsData?.forEach((c) => {
@@ -343,94 +544,104 @@ const MessageList = ({
 
         const bSet = new Set();
         blockedList?.forEach((b) => {
-          if (b.user_id === currentUser.id) bSet.add(b.blocked_user_id);
-          if (b.blocked_user_id === currentUser.id) bSet.add(b.user_id);
+          if (b.user_id === currentUserId) bSet.add(b.blocked_user_id);
+          if (b.blocked_user_id === currentUserId) bSet.add(b.user_id);
         });
         setBlockedSet(bSet);
       } catch (err) {
         console.error("Maxfiylik ma'lumotlarini olishda xatolik:", err);
       }
+    })();
+
+    return () => {
+      active = false;
     };
+  }, [currentUserId]);
 
-    fetchPrivacyAndContacts();
-    return () => { isSubscribed = false; };
-  }, [currentUser?.id]);
-
-  const handleMentionClick = useCallback(async (username, event) => {
-    if (!username) return;
-    const cleanUsername = username.replace(/^@/, '').toLowerCase().trim();
-    if (!cleanUsername) return;
-
-    setIsMentionSearching(true);
-
-    try {
-      const [userRes, groupRes] = await Promise.all([
-        supabase.from('profiles').select('*').ilike('username', cleanUsername).maybeSingle(),
-        supabase.from('groups').select('*').ilike('username', cleanUsername).maybeSingle()
-      ]);
-
-      const userProfile = userRes.data;
-      const groupData = groupRes.data;
-
-      if (userProfile) {
-        const localMember = members.find(m => (m.user_id || m.id) === userProfile.id);
-        const isBlocked = blockedSet.has(userProfile.id);
-        const savedName = contactsMap[userProfile.id];
-
-        setSelectedUser({
-          ...userProfile,
-          first_name: savedName || userProfile.first_name,
-          last_name: savedName ? '' : userProfile.last_name,
-          avatar_url: isBlocked ? null : userProfile.avatar_url,
-          id: userProfile.id,
-          role: localMember?.role,
-          isOnline: isBlocked ? false : localMember?.is_online
-        });
-
-        if (externalMentionClick) {
-          externalMentionClick(cleanUsername, event, { type: 'user', data: userProfile });
-        }
-        return;
-      }
-
-      if (groupData) {
-        if (externalMentionClick) {
-          externalMentionClick(cleanUsername, event, { type: 'group', data: groupData });
-        }
-        navigate(`/chat/${groupData.id}`);
-        return;
-      }
-
-      if (externalMentionClick) {
-        await externalMentionClick(cleanUsername, event);
-      }
-    } catch (err) {
-      console.error("Mention search error:", err);
-    } finally {
-      setIsMentionSearching(false);
+  const membersById = useMemo(() => {
+    const map = new Map();
+    for (const m of members) {
+      const id = m?.user_id || m?.id;
+      if (id) map.set(id, m);
     }
-  }, [members, externalMentionClick, navigate, blockedSet, contactsMap]);
+    return map;
+  }, [members]);
+
+  const handleMentionClick = useCallback(
+    async (username, event) => {
+      if (!username) return;
+      const cleanUsername = username.replace(/^@/, '').toLowerCase().trim();
+      if (!cleanUsername) return;
+
+      setIsMentionSearching(true);
+      try {
+        const [userRes, groupRes] = await Promise.all([
+          supabase.from('profiles').select('*').ilike('username', cleanUsername).maybeSingle(),
+          supabase.from('groups').select('*').ilike('username', cleanUsername).maybeSingle(),
+        ]);
+
+        const userProfile = userRes.data;
+        const groupData = groupRes.data;
+
+        if (userProfile) {
+          const localMember = membersById.get(userProfile.id);
+          const isBlocked = blockedSet.has(userProfile.id);
+          const savedName = contactsMap[userProfile.id];
+
+          setSelectedUser({
+            ...userProfile,
+            first_name: savedName || userProfile.first_name,
+            last_name: savedName ? '' : userProfile.last_name,
+            avatar_url: isBlocked ? null : userProfile.avatar_url,
+            id: userProfile.id,
+            role: localMember?.role,
+            isOnline: isBlocked ? false : localMember?.is_online,
+          });
+
+          externalMentionClick?.(cleanUsername, event, { type: 'user', data: userProfile });
+          return;
+        }
+
+        if (groupData) {
+          externalMentionClick?.(cleanUsername, event, { type: 'group', data: groupData });
+          navigate(`/chat/${groupData.id}`);
+          return;
+        }
+
+        await externalMentionClick?.(cleanUsername, event);
+      } catch (err) {
+        console.error('Mention search error:', err);
+      } finally {
+        setIsMentionSearching(false);
+      }
+    },
+    [membersById, externalMentionClick, navigate, blockedSet, contactsMap]
+  );
 
   const scrollToBottom = useCallback((smooth = true) => {
-    if (listRef.current) {
-      listRef.current.scrollTo({
-        top: listRef.current.scrollHeight,
-        behavior: smooth ? 'smooth' : 'auto'
-      });
-    }
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: smooth ? 'smooth' : 'auto',
+    });
   }, []);
 
   const markAllUnreadAsRead = useCallback(() => {
-    if (!messages || !currentUser?.id || !onMarkAsRead) return;
-    messages.forEach((msg) => {
-      if (msg.user_id !== currentUser.id) {
-        const isRead = (msg.reads || msg.message_reads || []).some((r) => r.user_id === currentUser.id);
-        if (!isRead) {
-          onMarkAsRead(msg.id);
-        }
+    if (!messages?.length || !currentUserId || !onMarkAsRead) return;
+    for (const msg of messages) {
+      if (!msg?.id || msg.user_id === currentUserId || readSentIdsRef.current.has(msg.id)) {
+        continue;
       }
-    });
-  }, [messages, currentUser?.id, onMarkAsRead]);
+      const isRead = (msg.reads || msg.message_reads || []).some(
+        (r) => r.user_id === currentUserId
+      );
+      if (!isRead) {
+        readSentIdsRef.current.add(msg.id);
+        onMarkAsRead(msg.id);
+      }
+    }
+  }, [messages, currentUserId, onMarkAsRead]);
 
   useEffect(() => {
     if (shouldScrollToBottom) {
@@ -449,9 +660,8 @@ const MessageList = ({
       lastSeenLastMessageIdRef.current = messages[messages.length - 1]?.id ?? null;
 
       const firstUnread = messages.find((m) => {
-        if (m.user_id === currentUser?.id) return false;
-        const read = (m.reads || m.message_reads || []).some((r) => r.user_id === currentUser?.id);
-        return !read;
+        if (m.user_id === currentUserId) return false;
+        return !(m.reads || m.message_reads || []).some((r) => r.user_id === currentUserId);
       });
 
       if (!firstUnread) {
@@ -472,8 +682,7 @@ const MessageList = ({
         if (el && listRef.current) {
           const listRect = listRef.current.getBoundingClientRect();
           const elRect = el.getBoundingClientRect();
-          const offset = elRect.top - listRect.top - 80;
-          listRef.current.scrollTop += offset;
+          listRef.current.scrollTop += elRect.top - listRect.top - 80;
         } else {
           scrollToBottom(false);
         }
@@ -482,77 +691,79 @@ const MessageList = ({
     }
 
     const lastMsg = messages[messages.length - 1];
-    const isGenuinelyNew = lastMsg && lastMsg.id !== lastSeenLastMessageIdRef.current;
-    if (!isGenuinelyNew) return;
-
+    if (!lastMsg || lastMsg.id === lastSeenLastMessageIdRef.current) return;
     lastSeenLastMessageIdRef.current = lastMsg.id;
 
     if (!isUserScrollingRef.current) {
       scrollToBottom(true);
       dispatch(resetNewMessages());
       markAllUnreadAsRead();
-    } else if (lastMsg.user_id !== currentUser?.id) {
+    } else if (lastMsg.user_id !== currentUserId) {
       dispatch(incrementNewMessages());
     }
-  }, [messages, scrollToBottom, dispatch, currentUser?.id, markAllUnreadAsRead]);
+  }, [messages, scrollToBottom, dispatch, currentUserId, markAllUnreadAsRead, group?.id]);
 
   const handleScroll = useCallback(() => {
-    const el = listRef.current;
-    if (!el) return;
+    if (scrollRafRef.current) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const el = listRef.current;
+      if (!el) return;
 
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    if (group?.id) {
-      scrollMemoryMap.set(group.id, {
-        scrollTop: el.scrollTop,
-        atBottom: distanceFromBottom <= 120,
-      });
-    }
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (group?.id) {
+        scrollMemoryMap.set(group.id, {
+          scrollTop: el.scrollTop,
+          atBottom: distanceFromBottom <= 140,
+        });
+      }
 
-    if (distanceFromBottom <= 120) {
-      isUserScrollingRef.current = false;
-      setShowScrollBtn(false);
-      dispatch(resetNewMessages());
-      markAllUnreadAsRead();
-    } else {
-      isUserScrollingRef.current = true;
-      setShowScrollBtn(true);
-    }
+      if (distanceFromBottom <= 140) {
+        isUserScrollingRef.current = false;
+        setShowScrollBtn(false);
+        dispatch(resetNewMessages());
+        markAllUnreadAsRead();
+      } else {
+        isUserScrollingRef.current = true;
+        setShowScrollBtn(true);
+      }
 
-    if (el.scrollTop < 150 && !isLoadingMore && hasMoreMessages) {
-      prevScrollHeightRef.current = el.scrollHeight;
-      if (onLoadMore) onLoadMore();
-    }
-  }, [isLoadingMore, hasMoreMessages, onLoadMore, dispatch, markAllUnreadAsRead]);
+      if (el.scrollTop < 150 && !isLoadingMore && hasMoreMessages) {
+        prevScrollHeightRef.current = el.scrollHeight;
+        onLoadMore?.();
+      }
+    });
+  }, [group?.id, isLoadingMore, hasMoreMessages, onLoadMore, dispatch, markAllUnreadAsRead]);
+
+  useEffect(() => () => cancelAnimationFrame(scrollRafRef.current), []);
 
   useLayoutEffect(() => {
     if (!isLoadingMore && prevScrollHeightRef.current) {
       const el = listRef.current;
       if (el) {
-        const diff = el.scrollHeight - prevScrollHeightRef.current;
-        el.scrollTop += diff;
+        el.scrollTop += el.scrollHeight - prevScrollHeightRef.current;
       }
       prevScrollHeightRef.current = 0;
     }
   }, [isLoadingMore, messages.length]);
 
-  const scrollToMessage = useCallback((msgId) => {
-    if (!msgId) return;
-
-    const el = document.getElementById(`msg-${msgId}`);
-    if (el) {
-      scrollToMessageById(msgId);
-      setTargetScrollId(null);
-    } else {
-      setTargetScrollId(msgId);
-      if (hasMoreMessages && onLoadMore) {
-        onLoadMore();
+  const scrollToMessage = useCallback(
+    (msgId) => {
+      if (!msgId) return;
+      const el = document.getElementById(`msg-${msgId}`);
+      if (el) {
+        scrollToMessageById(msgId);
+        setTargetScrollId(null);
+      } else {
+        setTargetScrollId(msgId);
+        if (hasMoreMessages) onLoadMore?.();
       }
-    }
-  }, [hasMoreMessages, onLoadMore]);
+    },
+    [hasMoreMessages, onLoadMore]
+  );
 
   useEffect(() => {
-    if (!targetScrollId) return;
-
+    if (!targetScrollId) return undefined;
     const el = document.getElementById(`msg-${targetScrollId}`);
     if (el) {
       const timer = setTimeout(() => {
@@ -560,26 +771,31 @@ const MessageList = ({
         setTargetScrollId(null);
       }, 100);
       return () => clearTimeout(timer);
-    } else if (!isLoadingMore && hasMoreMessages) {
-      if (onLoadMore) onLoadMore();
+    }
+    if (!isLoadingMore && hasMoreMessages) {
+      onLoadMore?.();
     } else if (!hasMoreMessages) {
       setTargetScrollId(null);
     }
+    return undefined;
   }, [messages, targetScrollId, isLoadingMore, hasMoreMessages, onLoadMore]);
 
-  const handleSwipeReply = useCallback((msg) => {
-    dispatch(setReplyTo(msg));
-    if (navigator.vibrate) navigator.vibrate(20);
-  }, [dispatch]);
+  const handleSwipeReply = useCallback(
+    (msg) => {
+      dispatch(setReplyTo(msg));
+    },
+    [dispatch]
+  );
 
   const lastMessageId = useMemo(() => messages[messages.length - 1]?.id, [messages]);
 
   const groupedItems = useMemo(() => {
     if (!Array.isArray(messages)) return [];
 
-    const filteredMessages = searchQuery
-      ? messages.filter((m) =>
-          !m.is_deleted_for_all && m.content?.toLowerCase().includes(searchQuery.toLowerCase())
+    const q = searchQuery?.toLowerCase();
+    const filteredMessages = q
+      ? messages.filter(
+          (m) => !m.is_deleted_for_all && m.content?.toLowerCase().includes(q)
         )
       : messages;
 
@@ -596,7 +812,7 @@ const MessageList = ({
         items.push({
           type: 'date_separator',
           id: `date-${msgDate.getTime()}-${index}`,
-          date: msg.created_at || Date.now()
+          date: msg.created_at || Date.now(),
         });
       }
 
@@ -604,79 +820,81 @@ const MessageList = ({
         items.push({ type: 'unread_separator', id: `unread-${msg.id}` });
       }
 
-      let showAvatar = true;
-      let showName = true;
       const nextMsg = filteredMessages[index + 1];
+      const showName = !(
+        prevMsg?.user_id === msg.user_id &&
+        prevMsgDate &&
+        isSameDay(msgDate, prevMsgDate) &&
+        prevMsg?.message_type !== 'system'
+      );
+      const showAvatar = !(
+        nextMsg?.user_id === msg.user_id &&
+        isSameDay(new Date(nextMsg.created_at || Date.now()), msgDate)
+      );
 
-      if (prevMsg?.user_id === msg.user_id && prevMsgDate && isSameDay(msgDate, prevMsgDate) && prevMsg?.message_type !== 'system') {
-        showName = false;
-      }
-      if (nextMsg?.user_id === msg.user_id && isSameDay(new Date(nextMsg.created_at || Date.now()), msgDate)) {
-        showAvatar = false;
-      }
-
-      const memberInfo = members.find(m => (m.user_id || m.id) === msg.user_id);
+      const memberInfo = membersById.get(msg.user_id);
       const rawProfile = memberInfo?.profiles || msg.profiles || {};
-
       const senderId = msg.user_id;
-      const isOwnMsg = senderId === currentUser?.id;
+      const isOwnMsg = senderId === currentUserId;
       const isBlocked = blockedSet.has(senderId);
       const savedName = contactsMap[senderId];
 
       const processedProfile = {
         ...rawProfile,
-        first_name: !isOwnMsg && savedName ? savedName : (rawProfile.first_name || ''),
-        last_name: !isOwnMsg && savedName ? '' : (rawProfile.last_name || ''),
+        first_name: !isOwnMsg && savedName ? savedName : rawProfile.first_name || '',
+        last_name: !isOwnMsg && savedName ? '' : rawProfile.last_name || '',
         avatar_url: isBlocked || rawProfile.is_blocked ? null : rawProfile.avatar_url,
-        last_seen: isBlocked ? null : rawProfile.last_seen
+        last_seen: isBlocked ? null : rawProfile.last_seen,
       };
 
-      const realTimeMsg = {
-        ...msg,
-        profiles: processedProfile
-      };
-
-      const isJoraAi = (rawProfile.username?.toLowerCase() === 'jora_ai' || msg.is_ai || msg.sender_type === 'ai');
-      const isLatestMessage = msg.id === lastMessageId;
+      const isJoraAi =
+        rawProfile.username?.toLowerCase() === 'jora_ai' ||
+        msg.is_ai ||
+        msg.sender_type === 'ai';
 
       items.push({
         type: msg.message_type === 'system' ? 'system' : 'message',
-        data: realTimeMsg,
+        data: { ...msg, profiles: processedProfile },
         showAvatar,
         showName,
         isOwn: isOwnMsg,
         isJoraAi,
-        isLatestAi: isJoraAi && isLatestMessage,
+        isLatestAi: isJoraAi && msg.id === lastMessageId,
         role: memberInfo?.role || 'user',
-        isOnline: isBlocked ? false : (memberInfo?.is_online || false)
+        isOnline: isBlocked ? false : Boolean(memberInfo?.is_online),
       });
     });
 
     return items;
-  }, [messages, searchQuery, currentUser, members, unreadDividerId, contactsMap, blockedSet, lastMessageId]);
+  }, [messages, searchQuery, currentUserId, membersById, unreadDividerId, contactsMap, blockedSet, lastMessageId]);
 
   const isWaitingForAi = useMemo(() => {
     if (isAiTyping) return true;
     const lastMsg = messages[messages.length - 1];
     if (!lastMsg) return false;
-    const isAiChat = group?.is_ai || group?.type === 'ai' || members.some(m => m.profiles?.username?.toLowerCase() === 'jora_ai');
-    return isAiChat && lastMsg.user_id === currentUser?.id;
-  }, [isAiTyping, messages, group, members, currentUser?.id]);
+    const isAiChat =
+      group?.is_ai ||
+      group?.type === 'ai' ||
+      members.some((m) => m.profiles?.username?.toLowerCase() === 'jora_ai');
+    return isAiChat && lastMsg.user_id === currentUserId;
+  }, [isAiTyping, messages, group, members, currentUserId]);
 
   return (
-    <div className="relative flex-1 min-h-0 chat-wallpaper-bg transition-colors duration-200 select-none sm:select-auto" style={{ WebkitTapHighlightColor: 'transparent' }}>
-      
-      {/* Mention yoki qidiruv yuklanishi modal tepasida */}
+    <div
+      className="relative flex-1 min-h-0 chat-wallpaper-bg transition-colors duration-200 select-none sm:select-auto"
+      style={{ WebkitTapHighlightColor: 'transparent', contain: 'strict' }}
+    >
+      {/* Mention / qidiruv Liquid Glass kapsulasi */}
       <AnimatePresence>
         {(isMentionSearching || targetScrollId) && (
           <m.div
-            initial={{ opacity: 0, y: -20 }}
+            initial={{ opacity: 0, y: -16 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="absolute top-3 left-1/2 -translate-x-1/2 z-40 bg-neutral-900/90 dark:bg-white/90 text-white dark:text-black text-xs px-4 py-1.5 rounded-full shadow-lg flex items-center gap-2 backdrop-blur-md"
+            exit={{ opacity: 0, y: -16 }}
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-40 bg-neutral-900/85 dark:bg-white/90 text-white dark:text-neutral-950 text-xs font-medium px-4 py-1.5 rounded-full shadow-lg flex items-center gap-2 backdrop-blur-xl border border-white/20"
           >
             <Loader2 size={13} className="animate-spin text-emerald-500" />
-            <span>{targetScrollId ? "Xabar izlanmoqda..." : "Qidirilmoqda..."}</span>
+            <span>{targetScrollId ? 'Xabar izlanmoqda...' : 'Qidirilmoqda...'}</span>
           </m.div>
         )}
       </AnimatePresence>
@@ -684,40 +902,42 @@ const MessageList = ({
       <div
         ref={listRef}
         onScroll={handleScroll}
-        className="h-full overflow-y-auto overflow-x-hidden px-2 sm:px-4 pt-3 pb-[130px] custom-scrollbar relative flex flex-col"
-        style={{ WebkitOverflowScrolling: 'touch' }}
+        className="h-full overflow-y-auto overflow-x-hidden px-2 sm:px-4 pt-3 pb-[128px] custom-scrollbar flex flex-col"
+        style={{
+          WebkitOverflowScrolling: 'touch',
+          overscrollBehaviorY: 'contain',
+        }}
       >
-        {/* Yuqoridan eski xabarlarni yuklash indikatori */}
         {isLoadingMore && (
           <div className="flex justify-center py-2 w-full shrink-0">
-            <Loader2 className="animate-spin text-emerald-500" size={20} />
+            <Loader2 className="animate-spin text-[var(--accent)]" size={20} />
           </div>
         )}
 
-        {/* Birinchi marta yuklanayotgan yengil skelet yoki bo'sh holat */}
         {isLoading && messages.length === 0 && (
-          <div className="flex justify-center items-center h-full w-full opacity-50">
-            <Loader2 className="animate-spin text-emerald-500" size={24} />
+          <div className="flex justify-center items-center flex-1 w-full opacity-60">
+            <Loader2 className="animate-spin text-[var(--accent)]" size={24} />
           </div>
         )}
 
         {groupedItems.length === 0 && !isLoading && (
-          <div className="flex flex-col items-center justify-center h-full gap-3 py-16 opacity-60 flex-1">
-            <div className="w-14 h-14 rounded-full bg-neutral-100 dark:bg-white/5 flex items-center justify-center shadow-inner">
-              <MessageSquareOff size={28} className="text-neutral-400 dark:text-white/40" />
+          <div className="flex flex-col items-center justify-center flex-1 gap-3 py-16 opacity-70">
+            <div className="w-14 h-14 rounded-full bg-white/70 dark:bg-white/10 backdrop-blur-md border border-black/8 dark:border-white/15 flex items-center justify-center shadow-inner">
+              <MessageSquareOff size={26} className="text-neutral-500 dark:text-white/50" />
             </div>
             <div className="text-center">
-              <p className="text-[14px] font-medium text-neutral-700 dark:text-white/80">
-                {searchQuery ? 'Hech narsa topilmadi' : 'Hali xabarlar yo\'q'}
+              <p className="text-[14px] font-semibold text-neutral-800 dark:text-white/85">
+                {searchQuery ? 'Hech narsa topilmadi' : "Hali xabarlar yo'q"}
               </p>
-              <p className="text-xs text-neutral-400 dark:text-white/40 mt-0.5">
-                {searchQuery ? `"${searchQuery}" bo'yicha natija yo'q` : 'Birinchi bo\'lib xabar yozing!'}
+              <p className="text-xs text-neutral-500 dark:text-white/50 mt-0.5">
+                {searchQuery
+                  ? `"${searchQuery}" bo'yicha natija yo'q`
+                  : "Birinchi bo'lib xabar yozing!"}
               </p>
             </div>
           </div>
         )}
 
-        {/* Xabarlar ro'yxati */}
         {groupedItems.map((item) => {
           if (item.type === 'date_separator') {
             return <DateDivider key={item.id} date={item.date} />;
@@ -736,10 +956,12 @@ const MessageList = ({
             return (
               <div
                 key={msg.id}
-                className={`flex w-full ${item.isOwn ? 'justify-end' : 'justify-start'} ${item.showAvatar ? 'mb-3' : 'mb-1'}`}
+                className={`flex w-full ${item.isOwn ? 'justify-end' : 'justify-start'} ${
+                  item.showAvatar ? 'mb-3' : 'mb-1'
+                }`}
               >
-                <div className="px-3 py-1 rounded-[12px] text-[11px] font-medium flex items-center gap-1 border bg-neutral-100 dark:bg-white/5 text-neutral-400 dark:text-white/40 border-neutral-200 dark:border-white/5">
-                  <Ban size={11} className="opacity-60" /> Xabar o'chirildi
+                <div className="px-3.5 py-1.5 rounded-full text-[11.5px] font-medium flex items-center gap-1.5 border bg-white/60 dark:bg-white/[0.06] backdrop-blur-md text-neutral-500 dark:text-white/50 border-black/8 dark:border-white/10">
+                  <Ban size={12} className="opacity-70" /> Xabar o&apos;chirildi
                 </div>
               </div>
             );
@@ -748,133 +970,106 @@ const MessageList = ({
           const BubbleComponent = BUBBLE_COMPONENTS[msg.message_type] || TextBubble;
           const isPending = msg.isPending || msg.status === 'pending' || !msg.id;
           const isBirthday = msg.message_type === 'birthday';
+          const targetUserId = msg.user_id || msg.profiles?.id;
+
+          const openProfile = () => {
+            if (!targetUserId) return;
+            setSelectedUser({
+              ...(msg.profiles || {}),
+              id: targetUserId,
+              role: item.role,
+              isOnline: item.isOnline,
+            });
+          };
 
           return (
             <div
               key={msg.id || `pending-${msg.created_at}`}
               id={`msg-${msg.id}`}
-              className={`flex items-end w-full relative group ${
-                isBirthday 
-                  ? 'justify-center' 
-                  : item.isOwn 
-                    ? 'justify-end' 
-                    : 'justify-start'
-              } ${item.showAvatar ? 'mb-3' : 'mb-[2px]'}`}
+              className={`flex w-full min-w-0 ${item.showAvatar ? 'mb-3' : 'mb-[3px]'}`}
+              style={{ contentVisibility: 'auto', containIntrinsicSize: '0 72px' }}
             >
-              <m.div
-                drag={isBirthday ? false : "x"}
-                dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.08}
-                onDrag={(e, info) => {
-                  if (!isBirthday && Math.abs(info.offset.x) > 40 && swipedMessageId !== msg.id) {
-                    setSwipedMessageId(msg.id);
-                  }
-                }}
-                onDragEnd={(e, info) => {
-                  if (!isBirthday) {
-                    setSwipedMessageId(null);
-                    if (Math.abs(info.offset.x) > 50) {
-                      handleSwipeReply(msg);
-                    }
-                  }
-                }}
-                className={`${
-                  isBirthday ? 'max-w-full w-full flex justify-center' : 'max-w-[85%] sm:max-w-[70%]'
-                } relative flex items-end gap-2 ${
-                  isBirthday ? 'justify-center' : item.isOwn ? 'ml-auto flex-row-reverse' : 'mr-auto'
-                }`}
+              <SwipeableMessageRow
+                msg={msg}
+                isBirthday={isBirthday}
+                isOwn={item.isOwn}
+                showAvatar={item.showAvatar}
+                profile={msg.profiles}
+                onUserClick={openProfile}
+                onSwipeReply={handleSwipeReply}
               >
-                <div className="relative flex items-end w-full justify-center">
-                  {item.isJoraAi ? (
-                    <div className="p-3 rounded-2xl bg-gradient-to-br from-neutral-50 to-neutral-100 dark:from-[#1a1a1a] dark:to-[#121212] border border-neutral-200/60 dark:border-white/10 text-neutral-800 dark:text-neutral-100 shadow-sm rounded-bl-sm">
-                      {item.isLatestAi ? (
-                        <TypewriterText text={msg.content || ''} onComplete={() => scrollToBottom(true)} />
-                      ) : (
-                        <FormattedAiContent content={msg.content || ''} />
-                      )}
-                    </div>
-                  ) : (
-                    <BubbleComponent
-                      message={msg}
-                      videoSrc={msg.media_url || msg.file_url || msg.video_url || msg.url}
-                      senderName={msg.profiles ? `${msg.profiles.first_name || ''} ${msg.profiles.last_name || ''}`.trim() : null}
-                      isOwn={item.isOwn}
-                      showAvatar={item.showAvatar}
-                      showName={item.showName}
-                      role={item.role}
-                      groupSettings={group}
-                      onUserClick={() => {
-                        const targetId = msg.user_id || msg.profiles?.id;
-                        if (!targetId) return;
+                {item.isJoraAi ? (
+                  <div className="p-3.5 rounded-2xl rounded-bl-md bg-white/80 dark:bg-[#17191f]/85 backdrop-blur-xl border border-black/10 dark:border-white/12 text-neutral-800 dark:text-neutral-100 shadow-sm min-w-0 max-w-full">
+                    {item.isLatestAi ? (
+                      <TypewriterText
+                        text={msg.content || ''}
+                        onComplete={() => scrollToBottom(true)}
+                      />
+                    ) : (
+                      <FormattedAiContent content={msg.content || ''} />
+                    )}
+                  </div>
+                ) : (
+                  <BubbleComponent
+                    message={msg}
+                    videoSrc={msg.media_url || msg.file_url || msg.video_url || msg.url}
+                    senderName={
+                      msg.profiles
+                        ? `${msg.profiles.first_name || ''} ${msg.profiles.last_name || ''}`.trim()
+                        : null
+                    }
+                    isOwn={item.isOwn}
+                    showAvatar={item.showAvatar}
+                    showName={item.showName}
+                    role={item.role}
+                    groupSettings={group}
+                    onUserClick={openProfile}
+                    onMentionClick={handleMentionClick}
+                    onDelete={onDelete}
+                    onReact={onReact}
+                    onPin={onPin}
+                    totalMembers={members}
+                    onScrollToMessage={scrollToMessage}
+                  />
+                )}
 
-                        setSelectedUser({
-                          ...(msg.profiles || {}),
-                          id: targetId,
-                          role: item.role,
-                          isOnline: item.isOnline
-                        });
-                      }}
-                      onMentionClick={handleMentionClick}
-                      onDelete={onDelete}
-                      onReact={onReact}
-                      onPin={onPin}
-                      totalMembers={members}
-                      onScrollToMessage={scrollToMessage}
-                    />
-                  )}
-
-                  {isPending && item.isOwn && !isBirthday && (
-                    <div className="absolute -right-4 bottom-1 flex items-center justify-center w-[16px] h-[16px] bg-neutral-200/80 dark:bg-black/60 rounded-full backdrop-blur-sm shadow-sm">
-                      <Clock size={9} className="text-neutral-600 dark:text-white/80" />
-                    </div>
-                  )}
-                </div>
-
-                <AnimatePresence>
-                  {swipedMessageId === msg.id && (
-                    <m.div
-                      initial={{ scale: 0, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0, opacity: 0 }}
-                      className="w-7 h-7 flex items-center justify-center rounded-full bg-neutral-100 dark:bg-[#ffffff1a] shrink-0 mb-1"
-                    >
-                      <Reply size={14} className="text-neutral-600 dark:text-white" />
-                    </m.div>
-                  )}
-                </AnimatePresence>
-              </m.div>
+                {isPending && item.isOwn && !isBirthday && (
+                  <div className="ml-1.5 mb-1 flex items-center justify-center w-4 h-4 rounded-full bg-black/15 dark:bg-white/15 backdrop-blur-sm shrink-0">
+                    <Clock size={9} className="text-neutral-700 dark:text-white/85" />
+                  </div>
+                )}
+              </SwipeableMessageRow>
             </div>
           );
         })}
 
-        <AnimatePresence>
-          {isWaitingForAi && <AiTypingIndicator />}
-        </AnimatePresence>
-
-        <div ref={bottomRef} className="h-2 w-full float-left clear-both" />
+        <AnimatePresence>{isWaitingForAi && <AiTypingIndicator />}</AnimatePresence>
       </div>
 
-      {/* Pastga tushish tugmasi */}
+      {/* Liquid Glass pastga tushish tugmasi */}
       <AnimatePresence>
         {showScrollBtn && (
           <m.button
             key="scroll-bottom-btn"
-            initial={{ opacity: 0, scale: 0.5, y: 30 }}
+            type="button"
+            initial={{ opacity: 0, scale: 0.7, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.5, y: 30, transition: { duration: 0.15 } }}
-            transition={{ type: 'spring', stiffness: 450, damping: 25 }}
+            exit={{ opacity: 0, scale: 0.7, y: 20, transition: { duration: 0.14 } }}
+            transition={{ type: 'spring', stiffness: 420, damping: 28 }}
             onClick={() => {
               isUserScrollingRef.current = false;
               scrollToBottom(true);
               dispatch(resetNewMessages());
               markAllUnreadAsRead();
             }}
-            className="absolute bottom-20 right-4 sm:right-6 z-30 w-[42px] h-[42px] rounded-full bg-white/90 dark:bg-[#1c1c1e]/90 text-neutral-800 dark:text-white border border-neutral-200 dark:border-white/10 shadow-[0_8px_25px_rgba(0,0,0,0.12)] flex items-center justify-center transition-transform active:scale-90"
+            aria-label="Pastga tushish"
+            className="lg-chat-capsule lg-fallback absolute bottom-20 right-4 sm:right-6 z-30 w-11 h-11 rounded-full text-neutral-900 dark:text-white flex items-center justify-center cursor-pointer transition-transform active:scale-90"
             style={{ WebkitTapHighlightColor: 'transparent' }}
           >
-            <ArrowDown size={20} strokeWidth={2.5} className="text-emerald-500" />
+            <span className="lg-chat-tint" aria-hidden="true" />
+            <ArrowDown size={20} strokeWidth={2.4} className="relative z-10 text-[var(--accent)] dark:text-[var(--accent-light)]" />
             {newMessagesCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-white dark:border-[#0a0a0a]">
+              <span className="absolute -top-1 -right-1 z-20 min-w-[19px] h-[19px] px-1 rounded-full bg-[var(--accent)] text-white text-[10px] font-bold flex items-center justify-center border-2 border-white dark:border-[#0d0f14]">
                 {newMessagesCount > 99 ? '99+' : newMessagesCount}
               </span>
             )}
@@ -882,7 +1077,6 @@ const MessageList = ({
         )}
       </AnimatePresence>
 
-      {/* User profil modali */}
       {selectedUser && selectedUser.id && (
         <ContactProfileModal
           userId={selectedUser.id}

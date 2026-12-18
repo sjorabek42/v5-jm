@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { AnimatePresence, m } from 'framer-motion';
@@ -31,10 +31,174 @@ import { useIsDesktop } from '../hooks/useIsDesktop';
 import { useExitConfirm } from '../hooks/useExitConfirm';
 import { supabase } from '../config/supabaseClient';
 import { showToast } from '../utils/notificationManager';
+import { applyLiquidGlass } from '../utils/liquidGlass';
 import ChatListItem from '../components/chat/ChatListItem';
 import NewChatSheet from '../components/chat/NewChatSheet';
 import Loader from '../components/ui/Loader';
 import { useTranslation } from '../i18n';
+
+// Haqiqiy Liquid Glass SVG refraksiya konfiguratsiyalari (blur: 0 — oddiy blur emas)
+const HEADER_CAPSULE_CONFIG = {
+  glassThickness: 78,
+  bezelWidth: 22,
+  ior: 1.6,
+  scaleRatio: 1.24,
+  blur: 0,
+  saturate: 1.44,
+  chromatic: true,
+  dispersion: 0.16,
+  specularOpacity: 0.92,
+  balancedSpecular: false,
+};
+
+const HEADER_SEARCH_CONFIG = {
+  glassThickness: 84,
+  bezelWidth: 24,
+  ior: 1.58,
+  scaleRatio: 1.24,
+  blur: 0,
+  saturate: 1.45,
+  chromatic: true,
+  dispersion: 0.16,
+  specularOpacity: 0.92,
+  balancedSpecular: false,
+};
+
+const CATEGORY_PILL_CONFIG = {
+  glassThickness: 58,
+  bezelWidth: 16,
+  ior: 1.58,
+  scaleRatio: 1.2,
+  blur: 0,
+  saturate: 1.42,
+  chromatic: true,
+  dispersion: 0.15,
+  specularOpacity: 0.9,
+  balancedSpecular: true,
+};
+
+const FAB_CIRCLE_CONFIG = {
+  glassThickness: 62,
+  bezelWidth: 20,
+  ior: 1.62,
+  scaleRatio: 1.28,
+  blur: 0,
+  saturate: 1.5,
+  chromatic: true,
+  dispersion: 0.19,
+  specularOpacity: 0.96,
+  balancedSpecular: true,
+};
+
+const ACTION_BAR_CONFIG = {
+  glassThickness: 90,
+  bezelWidth: 28,
+  ior: 1.56,
+  scaleRatio: 1.22,
+  blur: 0,
+  saturate: 1.42,
+  chromatic: true,
+  dispersion: 0.15,
+  specularOpacity: 0.9,
+  balancedSpecular: false,
+};
+
+const springTransition = {
+  type: 'spring',
+  stiffness: 420,
+  damping: 32,
+};
+
+const LiquidCapsule = ({
+  as: Component = 'div',
+  config = HEADER_CAPSULE_CONFIG,
+  radius = 999,
+  menu = false,
+  className = '',
+  onPointerEnter,
+  onPointerMove,
+  onPointerLeave,
+  children,
+  ...props
+}) => {
+  const hostRef = useRef(null);
+  const glowRef = useRef(null);
+  const rectRef = useRef({ left: 0, top: 0, scaleX: 1, scaleY: 1 });
+  const rafRef = useRef(null);
+  const ptRef = useRef(null);
+
+  useEffect(() => {
+    const inst = applyLiquidGlass(hostRef.current, config);
+    return () => {
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      inst?.destroy();
+    };
+  }, [config]);
+
+  const handlePointerEnter = useCallback((e) => {
+    onPointerEnter?.(e);
+    if (e.pointerType !== 'mouse') return;
+    const el = hostRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    rectRef.current = {
+      left: rect.left,
+      top: rect.top,
+      scaleX: rect.width > 0 ? el.clientWidth / rect.width : 1,
+      scaleY: rect.height > 0 ? el.clientHeight / rect.height : 1,
+    };
+  }, [onPointerEnter]);
+
+  const handlePointerMove = useCallback((e) => {
+    onPointerMove?.(e);
+    if (e.pointerType !== 'mouse') return;
+    ptRef.current = { x: e.clientX, y: e.clientY };
+    if (!rafRef.current) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        const pt = ptRef.current;
+        const glow = glowRef.current;
+        if (!pt || !glow) return;
+        const { left, top, scaleX, scaleY } = rectRef.current;
+        const lx = (pt.x - left) * scaleX;
+        const ly = (pt.y - top) * scaleY;
+        glow.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
+        glow.style.opacity = '1';
+      });
+    }
+  }, [onPointerMove]);
+
+  const handlePointerLeave = useCallback((e) => {
+    onPointerLeave?.(e);
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    ptRef.current = null;
+    if (glowRef.current) glowRef.current.style.opacity = '0';
+  }, [onPointerLeave]);
+
+  return (
+    <Component
+      {...props}
+      ref={hostRef}
+      data-radius={radius}
+      onPointerEnter={handlePointerEnter}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      className={`${menu ? 'lg-chat-menu' : 'lg-chat-capsule'} pointer-events-auto ${className}`}
+    >
+      <span className="lg-chat-glow-clip" aria-hidden="true">
+        <span ref={glowRef} className="lg-chat-glow" />
+      </span>
+      <span className="lg-chat-tint" aria-hidden="true" />
+      {children}
+    </Component>
+  );
+};
 
 const CATEGORIES = [
   { id: 'all', labelKey: 'chats.all' },
@@ -87,13 +251,72 @@ const ChatsListPage = () => {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // Suzuvchi Liquid header balandligi va scroll paytida FAB yashirish
+  const [headerHeight, setHeaderHeight] = useState(184);
+  const [isScrolling, setIsScrolling] = useState(false);
+
   // Pagination va Global Qidiruv
   const [localLimit, setLocalLimit] = useState(BATCH_SIZE);
   const [globalLimit, setGlobalLimit] = useState(BATCH_SIZE);
   const [globalResults, setGlobalResults] = useState([]);
   const [globalSearchLoading, setGlobalSearchLoading] = useState(false);
 
+  const headerRef = useRef(null);
+  const listRef = useRef(null);
+  const searchInputRef = useRef(null);
   const profileCacheRef = useRef(new Map());
+  const isScrollingRef = useRef(false);
+  const lastScrollTopRef = useRef(0);
+  const scrollTimerRef = useRef(null);
+
+  // Suzuvchi header balandligini aniq o'lchash (chatlar uning ostidan o'tishi uchun)
+  useLayoutEffect(() => {
+    const el = headerRef.current;
+    if (!el) return undefined;
+
+    const measure = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) setHeaderHeight(h);
+    };
+
+    measure();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure, { passive: true });
+      return () => window.removeEventListener('resize', measure);
+    }
+
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [Boolean(search), editMode]);
+
+  // Scroll paytida yangi xabar (ruchka) tugmasini yashirish va to'xtaganda chiqarish
+  const handleListScroll = useCallback((e) => {
+    const currentTop = e.currentTarget.scrollTop;
+    const delta = Math.abs(currentTop - lastScrollTopRef.current);
+    lastScrollTopRef.current = currentTop;
+
+    if (delta < 1.5) return;
+
+    if (!isScrollingRef.current) {
+      isScrollingRef.current = true;
+      setIsScrolling(true);
+    }
+
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => {
+      isScrollingRef.current = false;
+      setIsScrolling(false);
+      scrollTimerRef.current = null;
+    }, 450);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    };
+  }, []);
 
   // 1. Redux Dastlabki Metadatalarini Background'da Yuklash
   useEffect(() => {
@@ -102,9 +325,12 @@ const ChatsListPage = () => {
     }
   }, [currentUser?.id, isInitialized, dispatch]);
 
-  // Qidiruv yoki Kategoriya o'zgarganda limitni qayta tiklash
+  // Qidiruv yoki Kategoriya o'zgarganda limitni tiklash va tepaga qaytish
   useEffect(() => {
     setLocalLimit(BATCH_SIZE);
+    if (listRef.current && listRef.current.scrollTop > 0) {
+      listRef.current.scrollTo({ top: 0 });
+    }
   }, [search, activeCategory]);
 
   useEffect(() => {
@@ -121,8 +347,8 @@ const ChatsListPage = () => {
         .eq('user_id', currentUser.id);
 
       if (data) {
-        const pinned = data.filter((m) => m.is_pinned).map((m) => m.group_id);
-        const muted = data.filter((m) => m.is_muted).map((m) => m.group_id);
+        const pinned = data.filter((member) => member.is_pinned).map((member) => member.group_id);
+        const muted = data.filter((member) => member.is_muted).map((member) => member.group_id);
         dispatch(setMemberStates({ pinned, muted }));
       }
     } catch (err) {
@@ -239,10 +465,14 @@ const ChatsListPage = () => {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'contacts' }, refreshContacts)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'blocked_users' }, refreshBlockedUsers)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, fetchBuddyProfiles)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'group_members', filter: `user_id=eq.${currentUser.id}` }, () => {
-        refreshMemberStates();
-        refetch();
-      })
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'group_members', filter: `user_id=eq.${currentUser.id}` },
+        () => {
+          refreshMemberStates();
+          refetch();
+        }
+      )
       .subscribe();
 
     const typingChannel = supabase
@@ -353,8 +583,6 @@ const ChatsListPage = () => {
 
   // 6. Mahalliy Chatlarni Filtrlash & Saralash
   const filtered = useMemo(() => {
-    let hasJoraAiConvo = false;
-
     const pinned = new Set(pinnedSet);
     const muted = new Set(mutedSet);
     const iBlocked = new Set(iBlockedSet);
@@ -369,7 +597,6 @@ const ChatsListPage = () => {
       if (c.type === 'private' || c.private_buddy) {
         const buddyId = c.private_buddy?.id || c.private_buddy?.user_id;
         const isJoraAi = c.private_buddy?.username === 'joraai' || buddyId === joraAiProfile?.id;
-        if (isJoraAi) hasJoraAiConvo = true;
 
         const savedName = buddyId ? contactsMap[buddyId] : null;
         const isIBlocked = buddyId ? iBlocked.has(buddyId) : false;
@@ -433,7 +660,6 @@ const ChatsListPage = () => {
 
     const q = search.trim().toLowerCase();
     const filteredList = list.filter((c) => {
-      // Bo'sh shaxsiy chatlarni (hali xabar yozilmagan) ro'yxatda ko'rsatmaymiz
       if (
         !c.isSyntheticJoraAi &&
         (c.type === 'private' || c.type === 'direct') &&
@@ -518,7 +744,6 @@ const ChatsListPage = () => {
           }
         }
 
-        // Xabar yozilmaguncha bazada yangi chat ochilmaydi
         navigate(`/chat/new?userId=${convo.private_buddy.id}`);
       } catch (err) {
         console.error('Jora AI chatini yaratishda xatolik:', err);
@@ -710,129 +935,233 @@ const ChatsListPage = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-neutral-50 dark:bg-black transition-colors duration-300 relative px-3 pt-[calc(env(safe-area-inset-top)+8px)]">
-      
-      {/* LIQUID CONTROLS HEADER (ALOHIDA LIQUID TUGMALAR VA CHAT SHARLARI) */}
-      <div className="flex items-center justify-between h-12 mb-3 px-1 shrink-0">
-        {/* Tahrirlash Tugmasi (Liquid Capsule Style) */}
-        <button
-          onClick={() => (editMode ? exitEditMode() : setEditMode(true))}
-          className="px-4 py-1.5 rounded-full text-[13px] font-medium text-[var(--accent)] bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl border border-neutral-200/60 dark:border-white/10 hover:bg-neutral-200/50 dark:hover:bg-neutral-800/80 transition-all shadow-sm active:scale-95 select-none"
-        >
-          {editMode ? t('common.cancel') : t('common.confirm')}
-        </button>
-
-        {/* Chatlar Yozuvi (Card ichida emas, ozod va toza) */}
-        <h1 className="text-[18px] font-bold text-neutral-900 dark:text-white tracking-wide">
-          {t('nav.chats')}
-        </h1>
-
-        {/* Barchasi / Hamma Tugmasi (Liquid Capsule Style) */}
-        <div className="min-w-[80px] flex justify-end">
-          {editMode && (
-            <button
-              onClick={handleSelectAll}
-              className="px-3.5 py-1.5 rounded-full text-[13px] font-medium text-[var(--accent)] bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl border border-neutral-200/60 dark:border-white/10 hover:bg-neutral-200/50 dark:hover:bg-neutral-800/80 transition-all shadow-sm active:scale-95 select-none"
+    <div className="relative flex-1 flex flex-col min-h-0 overflow-x-clip bg-[#eff2f7] dark:bg-[#050507] transition-colors duration-300">
+      {/* =================================================================
+          SUZUVCHI LIQUID GLASS HEADER + SEARCH + KATEGORIYALAR
+          MUHIM: transform / will-change / backdrop-filter qo'yilmaydi —
+          shunda chatlar pastdan o'tganda kapsulalarda haqiqiy sinib ko'rinadi
+          ================================================================= */}
+      <header
+        ref={headerRef}
+        className="absolute top-0 left-0 right-0 z-30 flex flex-col gap-2.5 px-3 pt-[calc(env(safe-area-inset-top,0px)+10px)] pb-2 pointer-events-none select-none"
+      >
+        {/* 1. Tepa boshqaruv qatori */}
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 min-h-[44px] pointer-events-none">
+          <div className="flex justify-start">
+            <LiquidCapsule
+              as={m.button}
+              type="button"
+              config={HEADER_CAPSULE_CONFIG}
+              radius={999}
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.93 }}
+              transition={springTransition}
+              onClick={() => (editMode ? exitEditMode() : setEditMode(true))}
+              className="lg-chats-pill relative h-10 sm:h-11 px-4 rounded-full flex items-center justify-center text-[13px] font-semibold text-[var(--accent)] border-0 outline-none cursor-pointer"
+              style={{ WebkitTapHighlightColor: 'transparent' }}
             >
-              {t('chats.all')}
-            </button>
-          )}
-        </div>
-      </div>
+              <span className="relative z-10 whitespace-nowrap drop-shadow-[0_1px_1px_rgba(255,255,255,0.4)] dark:drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                {editMode ? t('common.cancel') : t('common.confirm')}
+              </span>
+            </LiquidCapsule>
+          </div>
 
-      {/* SEARCH INPUT (Sleek Modern Input) */}
-      <div className="flex items-center gap-3 bg-neutral-200/50 dark:bg-neutral-900/60 backdrop-blur-xl border border-neutral-300/40 dark:border-white/10 rounded-2xl px-4 h-11 mb-3 shrink-0 focus-within:border-[var(--accent)]/60 focus-within:ring-2 focus-within:ring-[var(--accent)]/20 transition-all">
-        <Search size={18} className="text-neutral-400 shrink-0" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('chat.search_placeholder')}
-          className="flex-1 bg-transparent outline-none text-[14px] text-neutral-900 dark:text-white placeholder:text-neutral-400"
-        />
-        {search && (
-          <button
-            onClick={() => setSearch('')}
-            className="p-1 rounded-full bg-neutral-300/60 dark:bg-neutral-800 text-neutral-500 hover:text-neutral-800 dark:hover:text-white transition-colors"
+          <LiquidCapsule
+            config={HEADER_CAPSULE_CONFIG}
+            radius={999}
+            className="lg-chats-title relative h-10 sm:h-11 px-5 rounded-full flex items-center justify-center"
           >
-            <X size={14} />
-          </button>
-        )}
-      </div>
+            <h1 className="relative z-10 text-[16.5px] sm:text-[17.5px] font-bold text-neutral-900 dark:text-white tracking-tight whitespace-nowrap drop-shadow-[0_1px_1px_rgba(255,255,255,0.45)] dark:drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+              {t('nav.chats')}
+            </h1>
+          </LiquidCapsule>
 
-      {/* CATEGORIES (Liquid Pill Badges) */}
-      {!search && (
-        <div className="w-full mb-3 shrink-0 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden touch-pan-x whitespace-nowrap">
-          {CATEGORIES.map((cat) => {
-            const isActive = activeCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                onClick={() => setActiveCategory(cat.id)}
-                className={`px-4 py-1.5 rounded-full text-[13px] font-medium transition-all shrink-0 select-none backdrop-blur-xl border ${
-                  isActive
-                    ? 'bg-[var(--accent)] text-white border-[var(--accent)] font-semibold shadow-sm'
-                    : 'bg-white/60 dark:bg-neutral-900/60 text-neutral-600 dark:text-neutral-300 border-neutral-200/50 dark:border-white/10 hover:bg-neutral-200/50 dark:hover:bg-neutral-800/60'
-                }`}
-              >
-                {t(cat.labelKey)}
-              </button>
-            );
-          })}
+          <div className="flex justify-end">
+            <AnimatePresence>
+              {editMode && (
+                <LiquidCapsule
+                  as={m.button}
+                  type="button"
+                  config={HEADER_CAPSULE_CONFIG}
+                  radius={999}
+                  initial={{ opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.85 }}
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.93 }}
+                  transition={springTransition}
+                  onClick={handleSelectAll}
+                  className="lg-chats-pill relative h-10 sm:h-11 px-4 rounded-full flex items-center justify-center text-[13px] font-semibold text-[var(--accent)] border-0 outline-none cursor-pointer"
+                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                >
+                  <span className="relative z-10 whitespace-nowrap drop-shadow-[0_1px_1px_rgba(255,255,255,0.4)] dark:drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                    {t('chats.all')}
+                  </span>
+                </LiquidCapsule>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
-      )}
 
-      {/* CHATS LIST (Oddiy barqaror background va silliq ishlash) */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar pb-36 px-0.5">
+        {/* 2. Search Kapsulasi (ChatHeader qidiruv kapsulasi bilan bir xil Liquid) */}
+        <LiquidCapsule
+          config={HEADER_SEARCH_CONFIG}
+          radius={999}
+          className="lg-chat-search lg-chats-search-bar relative w-full shrink-0 h-12 sm:h-[52px] rounded-full flex items-center px-3.5 sm:px-4"
+        >
+          <div className="relative z-10 flex items-center gap-2.5 w-full h-full min-w-0">
+            <Search size={19} strokeWidth={2.2} className="text-[var(--accent)] shrink-0 opacity-90" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              enterKeyHint="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && search) setSearch('');
+              }}
+              placeholder={t('chat.search_placeholder')}
+              className="flex-1 min-w-0 h-full bg-transparent text-[16px] sm:text-[15.5px] font-medium text-neutral-900 dark:text-white placeholder:text-neutral-600/80 dark:placeholder:text-white/55 outline-none border-0"
+            />
+            <AnimatePresence>
+              {search && (
+                <m.button
+                  type="button"
+                  initial={{ opacity: 0, scale: 0.7 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.7 }}
+                  whileTap={{ scale: 0.88 }}
+                  onClick={() => {
+                    setSearch('');
+                    searchInputRef.current?.focus();
+                  }}
+                  aria-label="Tozalash"
+                  className="w-7 h-7 flex items-center justify-center rounded-full bg-black/10 dark:bg-white/20 hover:bg-black/15 dark:hover:bg-white/30 text-neutral-800 dark:text-white shrink-0 border-0 cursor-pointer"
+                >
+                  <X size={14} strokeWidth={2.5} />
+                </m.button>
+              )}
+            </AnimatePresence>
+          </div>
+        </LiquidCapsule>
+
+        {/* 3. Liquid Glass Kategoriyalar */}
+        {!search && (
+          <div className="pointer-events-auto -mx-3 px-3 py-1 -my-1 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden touch-pan-x whitespace-nowrap">
+            {CATEGORIES.map((cat) => {
+              const isActive = activeCategory === cat.id;
+              return (
+                <LiquidCapsule
+                  key={cat.id}
+                  as={m.button}
+                  type="button"
+                  config={CATEGORY_PILL_CONFIG}
+                  radius={999}
+                  whileTap={{ scale: 0.93 }}
+                  transition={springTransition}
+                  onClick={() => setActiveCategory(cat.id)}
+                  className={`relative h-9 px-4 rounded-full flex items-center justify-center shrink-0 border-0 outline-none cursor-pointer text-[13px] transition-colors ${
+                    isActive
+                      ? 'lg-chat-accent text-[var(--accent)] font-bold'
+                      : 'lg-chats-pill text-neutral-900 dark:text-white/90 font-semibold'
+                  }`}
+                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                >
+                  <span
+                    className={`relative z-10 whitespace-nowrap ${
+                      isActive
+                        ? 'drop-shadow-[0_1px_1px_rgba(0,0,0,0.2)]'
+                        : 'drop-shadow-[0_1px_1px_rgba(255,255,255,0.45)] dark:drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]'
+                    }`}
+                  >
+                    {t(cat.labelKey)}
+                  </span>
+                </LiquidCapsule>
+              );
+            })}
+          </div>
+        )}
+      </header>
+
+      {/* =================================================================
+          CHATLAR RO'YXATI (Scroll qilganda suzuvchi shisha tagidan o'tadi)
+          ================================================================= */}
+      <div
+        ref={listRef}
+        onScroll={handleListScroll}
+        style={{ paddingTop: `${headerHeight + 6}px` }}
+        className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-3 pb-40"
+      >
         {!isInitialized && !conversations.length ? (
-          <Loader text={t('common.loading')} />
+          <div className="pt-8">
+            <Loader text={t('common.loading')} />
+          </div>
         ) : (
           <>
             {filtered.length > 0 && (
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 {search && (
-                  <div className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                  <div className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-white/45">
                     Mening chatlarim
                   </div>
                 )}
-                {displayedLocalChats.map((convo) => (
-                  <div
-                    key={convo.id}
-                    className="relative rounded-2xl transition-colors hover:bg-neutral-200/40 dark:hover:bg-neutral-900/40"
-                  >
-                    <ChatListItem
-                      conversation={convo}
-                      isEditMode={editMode}
-                      isSelected={selected.has(convo.id)}
-                      isActiveChat={isDesktop && activeChatId === convo.id}
-                      onToggleSelect={toggleSelect}
-                      onOpen={() => handleOpenChat(convo)}
-                    />
-                    {convo.isPinned && !editMode && (
-                      <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--accent)]">
-                        <Pin size={14} className="rotate-45 fill-current" />
-                      </div>
-                    )}
-                  </div>
-                ))}
+
+                {displayedLocalChats.map((convo) => {
+                  const isSelected = selected.has(convo.id);
+                  const isActive = isDesktop && activeChatId === convo.id;
+
+                  return (
+                    <div
+                      key={convo.id}
+                      className={`lg-list-item rounded-[20px] ${
+                        convo.isPinned ? 'lg-list-item-pinned' : ''
+                      } ${isActive ? 'lg-list-item-active' : ''} ${
+                        isSelected ? 'lg-list-item-selected' : ''
+                      }`}
+                    >
+                      <ChatListItem
+                        conversation={convo}
+                        isEditMode={editMode}
+                        isSelected={isSelected}
+                        isActiveChat={isActive}
+                        onToggleSelect={toggleSelect}
+                        onOpen={() => handleOpenChat(convo)}
+                      />
+
+                      {convo.isPinned && !editMode && (
+                        <span className="lg-chats-pin" aria-label="Mahkamlangan">
+                          <Pin size={10} strokeWidth={2.5} className="rotate-45 fill-current" />
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
 
                 {filtered.length > localLimit && (
-                  <button
+                  <LiquidCapsule
+                    as={m.button}
+                    type="button"
+                    config={HEADER_CAPSULE_CONFIG}
+                    radius={20}
+                    whileTap={{ scale: 0.98 }}
                     onClick={() => setLocalLimit((prev) => prev + BATCH_SIZE)}
-                    className="w-full py-3 my-2 bg-white/60 dark:bg-neutral-900/50 backdrop-blur-xl border border-neutral-200/60 dark:border-white/10 rounded-2xl text-[13px] font-semibold text-[var(--accent)] hover:bg-white/80 dark:hover:bg-neutral-800/70 shadow-sm transition-all flex items-center justify-center gap-2"
+                    className="lg-chats-pill relative w-full py-3 my-2 rounded-[20px] text-[13.5px] font-semibold text-[var(--accent)] flex items-center justify-center gap-2 border-0 outline-none cursor-pointer"
                   >
-                    <span>Yana {Math.min(BATCH_SIZE, filtered.length - localLimit)} ta chatni ko'rsatish</span>
-                    <ChevronDown size={15} />
-                  </button>
+                    <span className="relative z-10 flex items-center gap-2">
+                      <span>Yana {Math.min(BATCH_SIZE, filtered.length - localLimit)} ta chatni ko'rsatish</span>
+                      <ChevronDown size={15} />
+                    </span>
+                  </LiquidCapsule>
                 )}
               </div>
             )}
 
             {search.trim() !== '' && (
-              <div className="mt-4 space-y-1">
-                <div className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-neutral-400 flex items-center justify-between">
+              <div className="mt-4 space-y-1.5">
+                <div className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-white/45 flex items-center justify-between">
                   <span>Global qidiruv</span>
                   {globalSearchLoading && (
-                    <span className="text-[10px] text-[var(--accent)] font-normal animate-pulse">
+                    <span className="text-[10.5px] text-[var(--accent)] font-semibold animate-pulse normal-case">
                       Qidirilmoqda...
                     </span>
                   )}
@@ -843,28 +1172,28 @@ const ChatsListPage = () => {
                     <div
                       key={`${item.resultType}_${item.id}`}
                       onClick={() => handleOpenGlobalItem(item)}
-                      className="flex items-center gap-3 p-3 rounded-2xl bg-white/40 dark:bg-neutral-900/40 hover:bg-white/80 dark:hover:bg-neutral-800/60 border border-neutral-200/40 dark:border-white/5 cursor-pointer transition-all active:scale-[0.99]"
+                      className="lg-list-item flex items-center gap-3 p-3 rounded-[20px] cursor-pointer active:scale-[0.985]"
                     >
-                      <div className="relative w-12 h-12 rounded-full overflow-hidden bg-neutral-200 dark:bg-neutral-800 shrink-0 flex items-center justify-center">
+                      <div className="relative w-12 h-12 rounded-full overflow-hidden bg-neutral-200 dark:bg-neutral-800 ring-1 ring-black/5 dark:ring-white/10 shrink-0 flex items-center justify-center">
                         {item.avatar_url ? (
                           <img src={item.avatar_url} alt={item.title} className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-[var(--accent)]/10 text-[var(--accent)] font-bold text-lg">
+                          <div className="w-full h-full flex items-center justify-center bg-[var(--accent)]/14 text-[var(--accent)] font-bold text-lg">
                             {item.title?.[0]?.toUpperCase() || '?'}
                           </div>
                         )}
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <h4 className="text-[15px] font-semibold text-neutral-900 dark:text-white truncate">
                             {item.title}
                           </h4>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-neutral-200/60 dark:bg-neutral-800 text-neutral-500 capitalize">
+                          <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-black/6 dark:bg-white/10 text-neutral-600 dark:text-white/65 capitalize shrink-0">
                             {item.resultType === 'user' ? 'Foydalanuvchi' : item.resultType}
                           </span>
                         </div>
-                        <p className="text-[13px] text-neutral-500 dark:text-neutral-400 truncate">
+                        <p className="text-[13px] text-neutral-600 dark:text-white/60 truncate mt-0.5">
                           {item.subtitle}
                         </p>
                       </div>
@@ -872,27 +1201,34 @@ const ChatsListPage = () => {
                   ))
                 ) : (
                   !globalSearchLoading && (
-                    <div className="p-6 text-center text-neutral-400 text-sm">
+                    <div className="lg-list-item rounded-[20px] p-6 text-center text-neutral-500 dark:text-white/50 text-sm font-medium">
                       Global qidiruv bo'yicha hech narsa topilmadi
                     </div>
                   )
                 )}
 
                 {globalResults.length > globalLimit && (
-                  <button
+                  <LiquidCapsule
+                    as={m.button}
+                    type="button"
+                    config={HEADER_CAPSULE_CONFIG}
+                    radius={18}
+                    whileTap={{ scale: 0.98 }}
                     onClick={() => setGlobalLimit((prev) => prev + BATCH_SIZE)}
-                    className="w-full py-2.5 my-2 bg-neutral-200/50 dark:bg-neutral-800/50 rounded-xl text-[12px] font-semibold text-neutral-600 dark:text-neutral-300 flex items-center justify-center gap-1"
+                    className="lg-chats-pill relative w-full py-2.5 my-2 rounded-[18px] text-[12.5px] font-semibold text-neutral-800 dark:text-white/85 flex items-center justify-center gap-1.5 border-0 outline-none cursor-pointer"
                   >
-                    <span>Yana ko'rsatish</span>
-                    <ChevronDown size={14} />
-                  </button>
+                    <span className="relative z-10 flex items-center gap-1.5">
+                      <span>Yana ko'rsatish</span>
+                      <ChevronDown size={14} />
+                    </span>
+                  </LiquidCapsule>
                 )}
               </div>
             )}
 
             {filtered.length === 0 && !search && (
-              <div className="flex flex-col items-center justify-center py-20 text-center text-neutral-400">
-                <Users size={40} className="mb-3 opacity-40" />
+              <div className="flex flex-col items-center justify-center py-20 text-center text-neutral-500 dark:text-white/45">
+                <Users size={42} className="mb-3 opacity-45" />
                 <p className="text-sm font-medium">Bu kategoriyada chatlar mavjud emas</p>
               </div>
             )}
@@ -900,68 +1236,107 @@ const ChatsListPage = () => {
         )}
       </div>
 
-      {/* FAB TUGMASI */}
+      {/* =================================================================
+          YANGI CHAT (RUCHKA) LIQUID TUGMASI
+          Scroll paytida silliq yo'qoladi, to'xtaganda qaytib paydo bo'ladi
+          ================================================================= */}
       {!editMode && (
-        <button
+        <LiquidCapsule
+          as={m.button}
+          type="button"
+          config={FAB_CIRCLE_CONFIG}
+          radius={999}
+          initial={false}
+          animate={
+            isScrolling
+              ? { opacity: 0, scale: 0.65, y: 22 }
+              : { opacity: 1, scale: 1, y: 0 }
+          }
+          whileHover={!isScrolling ? { scale: 1.07 } : undefined}
+          whileTap={!isScrolling ? { scale: 0.91 } : undefined}
+          transition={{ type: 'spring', stiffness: 420, damping: 28 }}
           onClick={() => setSheetOpen(true)}
-          className="absolute bottom-[calc(env(safe-area-inset-bottom)+180px)] sm:bottom-30 right-7 z-30 w-14 h-14 rounded-full bg-[var(--accent)] text-white flex items-center justify-center shadow-lg shadow-[var(--accent)]/30 active:scale-90 transition-transform"
+          aria-label="Yangi chat"
+          aria-hidden={isScrolling}
+          tabIndex={isScrolling ? -1 : 0}
+          style={{
+            pointerEvents: isScrolling ? 'none' : 'auto',
+            WebkitTapHighlightColor: 'transparent',
+          }}
+          className="lg-chats-fab absolute bottom-[calc(env(safe-area-inset-bottom,0px)+180px)] sm:bottom-[120px] right-5 sm:right-7 z-30 w-14 h-14 rounded-full text-white flex items-center justify-center border-0 outline-none cursor-pointer"
         >
-          <SquarePen size={24} />
-        </button>
+          <SquarePen size={23} strokeWidth={2.2} className="relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]" />
+        </LiquidCapsule>
       )}
 
-      {/* ACTION BAR (EDIT MODE) */}
+      {/* =================================================================
+          EDIT MODE ACTION BAR (Real SVG refraksiya)
+          ================================================================= */}
       <AnimatePresence>
         {editMode && selected.size > 0 && (
-          <m.div
-            initial={{ y: 80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 80, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 350, damping: 25 }}
-            className="fixed bottom-[calc(env(safe-area-inset-bottom)+90px)] sm:bottom-24 left-4 right-4 max-w-md mx-auto z-40 glass-liquid-thick border border-neutral-200/80 dark:border-white/12 rounded-[26px] p-3 shadow-2xl flex items-center justify-around"
+          <LiquidCapsule
+            as={m.div}
+            menu={true}
+            config={ACTION_BAR_CONFIG}
+            radius={28}
+            initial={{ y: 72, opacity: 0, scale: 0.94 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 72, opacity: 0, scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+            className="lg-chats-bar absolute bottom-[calc(env(safe-area-inset-bottom,0px)+90px)] sm:bottom-24 left-3 right-3 max-w-md mx-auto z-40 rounded-[28px] px-2.5 py-2.5"
           >
-            <button
-              onClick={handleMute}
-              disabled={!selected.size || busy}
-              className="flex flex-col items-center gap-1 text-neutral-600 dark:text-neutral-300 disabled:opacity-40 hover:text-[var(--accent)] transition-colors"
-            >
-              <VolumeX size={20} />
-              <span className="text-[10px] font-medium">{t('call.mic_muted')}</span>
-            </button>
-
-            <button
-              onClick={handlePin}
-              disabled={!selected.size || busy}
-              className="flex flex-col items-center gap-1 text-neutral-600 dark:text-neutral-300 disabled:opacity-40 hover:text-[var(--accent)] transition-colors"
-            >
-              <Pin size={20} />
-              <span className="text-[10px] font-medium">Pin</span>
-            </button>
-
-            {allSelectedArePrivate && (
-              <button
-                onClick={handleBlock}
+            <div className="relative z-10 flex items-center justify-around gap-1">
+              <m.button
+                type="button"
+                whileTap={{ scale: 0.9 }}
+                onClick={handleMute}
                 disabled={!selected.size || busy}
-                className="flex flex-col items-center gap-1 text-amber-500 disabled:opacity-40 hover:opacity-80 transition-opacity"
+                className="min-w-[60px] py-1.5 px-2 rounded-[18px] flex flex-col items-center gap-1 text-neutral-800 dark:text-white/90 disabled:opacity-40 hover:bg-black/6 dark:hover:bg-white/10 hover:text-[var(--accent)] transition-colors bg-transparent border-0 cursor-pointer"
               >
-                <Ban size={20} />
-                <span className="text-[10px] font-medium">{t('profile.block')}</span>
-              </button>
-            )}
+                <VolumeX size={20} strokeWidth={2.2} />
+                <span className="text-[10.5px] font-semibold truncate">{t('call.mic_muted')}</span>
+              </m.button>
 
-            {!hasJoraAiSelected && (
-              <button
-                onClick={handleDelete}
+              <m.button
+                type="button"
+                whileTap={{ scale: 0.9 }}
+                onClick={handlePin}
                 disabled={!selected.size || busy}
-                className="flex flex-col items-center gap-1 text-red-500 disabled:opacity-40 hover:opacity-80 transition-opacity"
+                className="min-w-[60px] py-1.5 px-2 rounded-[18px] flex flex-col items-center gap-1 text-neutral-800 dark:text-white/90 disabled:opacity-40 hover:bg-black/6 dark:hover:bg-white/10 hover:text-[var(--accent)] transition-colors bg-transparent border-0 cursor-pointer"
               >
-                <Trash2 size={20} />
-                <span className="text-[10px] font-medium">
-                  {t('common.delete')} {selected.size > 0 ? `(${selected.size})` : ''}
-                </span>
-              </button>
-            )}
-          </m.div>
+                <Pin size={20} strokeWidth={2.2} />
+                <span className="text-[10.5px] font-semibold">Pin</span>
+              </m.button>
+
+              {allSelectedArePrivate && (
+                <m.button
+                  type="button"
+                  whileTap={{ scale: 0.9 }}
+                  onClick={handleBlock}
+                  disabled={!selected.size || busy}
+                  className="min-w-[60px] py-1.5 px-2 rounded-[18px] flex flex-col items-center gap-1 text-amber-600 dark:text-amber-400 disabled:opacity-40 hover:bg-amber-500/12 transition-colors bg-transparent border-0 cursor-pointer"
+                >
+                  <Ban size={20} strokeWidth={2.2} />
+                  <span className="text-[10.5px] font-semibold truncate">{t('profile.block')}</span>
+                </m.button>
+              )}
+
+              {!hasJoraAiSelected && (
+                <m.button
+                  type="button"
+                  whileTap={{ scale: 0.9 }}
+                  onClick={handleDelete}
+                  disabled={!selected.size || busy}
+                  className="min-w-[60px] py-1.5 px-2 rounded-[18px] flex flex-col items-center gap-1 text-red-600 dark:text-red-400 disabled:opacity-40 hover:bg-red-500/12 transition-colors bg-transparent border-0 cursor-pointer"
+                >
+                  <Trash2 size={20} strokeWidth={2.2} />
+                  <span className="text-[10.5px] font-semibold whitespace-nowrap">
+                    {t('common.delete')} {selected.size > 0 ? `(${selected.size})` : ''}
+                  </span>
+                </m.button>
+              )}
+            </div>
+          </LiquidCapsule>
         )}
       </AnimatePresence>
 

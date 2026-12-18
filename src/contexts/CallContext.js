@@ -29,6 +29,10 @@ export const CallContext = createContext({
   startCall: async (targetUserId, options = { video: true }) => {
     console.warn("Qo'ng'iroq tizimi hali tayyor emas yoki yuklanmoqda...");
   },
+  startGroupCall: async () => {
+    console.warn("Guruh qo'ng'irog'i hali tayyor emas...");
+  },
+  endGroupCall: async () => {},
   hasActiveCall: false,
   isReady: false,
 });
