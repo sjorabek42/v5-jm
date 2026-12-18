@@ -30,20 +30,6 @@ html[data-theme="graphite"] { --accent: #64748b; --accent-light: #b8c2cf; --acce
   --hairline-dark: rgba(255, 255, 255, 0.08);
 }
 
-
-/* Sayt bo'ylab matn nusxalashni cheklash */
-* {
-    -webkit-user-select: none !important;
-    -moz-user-select: none !important;
-    -ms-user-select: none !important;
-    user-select: none !important;
-}
-
-/* Drag orqali belgilashni ham cheklash */
-* {
-    -webkit-user-drag: none !important;
-}
-
 /* ==========================================================================
    2. GLOBAL RESET — "native ilova" hissi
    ==========================================================================

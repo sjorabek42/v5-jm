@@ -1374,7 +1374,7 @@ const ChatInput = ({
             whileTap={{ scale: 0.97 }}
             transition={springTransition}
             onClick={onJoin}
-            className="lg-chat-accent relative w-full max-w-md h-12 sm:h-[52px] rounded-full flex items-center justify-center gap-2.5 text-white font-semibold border-0 outline-none cursor-pointer"
+            className="lg-chat-accent relative w-full max-w-md h-12 sm:h-[52px] rounded-full flex items-center justify-center gap-2.5 text-[var(--accent)] font-bold font-semibold border-0 outline-none cursor-pointer"
           >
             <span className="relative z-10 flex items-center gap-2.5">
               <UserPlus size={20} strokeWidth={2.4} />
@@ -1958,7 +1958,7 @@ const ChatInput = ({
                     onClick={handleSend}
                     disabled={Boolean(fundamentalBlock) || !canSendAnything}
                     aria-label={editingMessage ? 'Saqlash' : 'Yuborish'}
-                    className={`relative w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-full flex items-center justify-center text-white border-0 outline-none ${
+                    className={`relative w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-full flex items-center justify-center text-[var(--accent)] font-bold border-0 outline-none ${
                       editingMessage ? 'lg-chat-amber' : 'lg-chat-accent'
                     } ${
                       !canSendAnything || fundamentalBlock
